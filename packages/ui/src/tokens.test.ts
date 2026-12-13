@@ -32,6 +32,16 @@ describe("colour contrast (WCAG AA)", () => {
     expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(AA_NORMAL);
   });
 
+  // WCAG 1.4.11: chart bars are graphics and need 3:1 against the card they sit on.
+  it.each([
+    ["sales bars on card", semantic.primary, semantic.surfaceRaised],
+    ["sales bars on surface", semantic.primary, semantic.surface],
+    ["refund bars on card", colour.danger.solid, semantic.surfaceRaised],
+    ["refund bars on surface", colour.danger.solid, semantic.surface],
+  ])("%s pass 3:1 (dashboard chart)", (_label, fg, bg) => {
+    expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(AA_LARGE);
+  });
+
   it("brand pink on blush is at least large-text AA (used for icons only)", () => {
     expect(contrastRatio(semantic.primary, semantic.primarySoft)).toBeGreaterThanOrEqual(AA_LARGE);
   });
