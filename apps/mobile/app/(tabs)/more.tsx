@@ -56,6 +56,13 @@ export default function MoreScreen() {
           variant="secondary"
           onPress={() => router.push("/opening-stock")}
         />
+        <Button label="Suppliers" variant="secondary" onPress={() => router.push("/suppliers")} />
+        <Button label="Expenses" variant="secondary" onPress={() => router.push("/expenses")} />
+        <Button
+          label="Exchange rate (rand per $1)"
+          variant="secondary"
+          onPress={() => router.push("/exchange-rate")}
+        />
       </Card>
 
       <Text variant="label" tone="secondary">
