@@ -16,13 +16,13 @@ packages/ui design tokens + contrast checker
 
 ## Workspace
 
-| Path            | What                                                                                                                                                          | Tests                                                        |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `packages/core` | Domain logic, no framework imports. `money.ts`, `fx.ts`, `catalogue.ts` (categories, seed parser), `csv.ts`, `html.ts`, `auth.ts` (PIN). Seed CSV in `seed/`. | Vitest                                                       |
-| `packages/sync` | Outbox state machine, backoff, watermarks, sync cycle against injected adapters. Table registry + conflict rules in `types.ts`.                               | Vitest                                                       |
-| `packages/ui`   | Tokens (`tokens.ts`), WCAG contrast (`contrast.ts`).                                                                                                          | Vitest (AA for every text pair)                              |
-| `apps/mobile`   | The app. `app/` routes, `components/`, `lib/db` (schema, migrations, ids), `lib/lock` (PIN, biometrics, auto-lock), `lib/seed`, `lib/data`.                   | Vitest: migrations on real SQLite (`node:sqlite`), seed plan |
-| `apps/web`      | `public/index.html` copied to `dist/` for Vercel.                                                                                                             | —                                                            |
+| Path            | What                                                                                                                                                                                                                               | Tests                                                                                                                       |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `packages/core` | Domain logic, no framework imports. `money.ts`, `fx.ts`, `catalogue.ts` (categories, seed parser), `csv.ts`, `html.ts`, `auth.ts` (PIN). Seed CSV in `seed/`.                                                                      | Vitest                                                                                                                      |
+| `packages/sync` | Outbox state machine, backoff, watermarks, sync cycle against injected adapters. Table registry + conflict rules in `types.ts`.                                                                                                    | Vitest                                                                                                                      |
+| `packages/ui`   | Tokens (`tokens.ts`), WCAG contrast (`contrast.ts`).                                                                                                                                                                               | Vitest (AA for every text pair)                                                                                             |
+| `apps/mobile`   | The app. `app/` routes, `components/`, `lib/db` (schema, migrations, ids), `lib/lock` (PIN, biometrics, auto-lock), `lib/seed`, `lib/data`, `lib/sales`, `lib/stock`, `lib/products`, `lib/customers`, `lib/cart`, `lib/receipts`. | Vitest: migrations, seed plan, and every writer (sale, void, refund, opening count, product) on real SQLite (`node:sqlite`) |
+| `apps/web`      | `public/index.html` copied to `dist/` for Vercel.                                                                                                                                                                                  | —                                                                                                                           |
 
 ## Start-up sequence (apps/mobile)
 
@@ -33,8 +33,11 @@ packages/ui design tokens + contrast checker
 
 ## Data rules in code
 
-- Writes (from Phase 1): one helper commits the row and its `_outbox` entry in one SQLite transaction
-  (`writeLocal`, ported from EBC).
+- Repositories take a small `Db` interface (`lib/db/port.ts`): expo-sqlite in the app, node:sqlite in
+  tests. `insertRow` / `updateRow` (`lib/db/writeLocal.ts`) write a row and its `_outbox` entry; a user
+  action (a sale, a void) wraps all its writes in one `db.transaction`.
+- Money, discounts, payments, refunds and average cost are computed in `packages/core`; repositories
+  only read inputs and store results.
 - Stock = `sum(stock_movements.qty)`; see `lib/data/useProducts.ts`.
 - Seeded rows use UUIDv5 from natural keys (`lib/db/ids.ts`), everything else UUIDv7 with
   `expo-crypto` randomness.

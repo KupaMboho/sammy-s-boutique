@@ -18,7 +18,13 @@ replaced by a guess. Tick and date an item when it is answered.
 - [ ] **OQ6 — Logo.** Using the SB monogram placeholder until she supplies one.
 - [ ] **OQ7 — 11 Dec purchase tally.** Written total R8,567, visible lines R4,870, page torn. Needed
       only if she wants it as opening stock; otherwise do a fresh opening count on day one.
-- [ ] **OQ8 — Product count.** The brief says ~25 products; the list has 23. Any missing?
+- [ ] **OQ8 — Product count.** The brief says ~25 products; the list has 23. Any missing? (She can now
+      add them herself: Stock → Add product.)
+- [ ] **OQ11 — Receipt phone number.** Receipts show no phone until she enters it (More → Receipt
+      details). Which number should customers see?
+- [ ] **OQ12 — Refund method.** The app defaults a refund to the method that took the most money, and she
+      can change it. Does she ever refund EcoCash payments in cash (or the reverse)? No change needed
+      either way; it tells us whether the cash-up in Phase 3 must allow for it.
 
 ## Technical
 

@@ -1,6 +1,6 @@
 # Sammy's Boutique POS — Build Plan (for approval)
 
-Status: **approved 2026-12-13.** Phase 0 complete. Decisions in §8 are answered; details in DECISIONS.md.
+Status: **approved 2026-12-13.** Phase 0 and Phase 1 complete (code; device acceptance timing pending). Decisions in §8 are answered; details in DECISIONS.md.
 
 Changes made while building Phase 0: `products.list_cost_zar_cents` added (supplier list cost, pre-fills
 purchases and opening stock); receipt sequence moved from `settings` to the local `_device` table (it is
@@ -399,7 +399,10 @@ Each phase ends with an installable APK (EAS `preview` profile) and a demo check
 products appear with the review banner; products with no confirmed price show "price to confirm" and
 cannot be added to a cart; CI is green.
 
-### Phase 1 — Sell (Sammy starts using it here)
+### Phase 1 — Sell (Sammy starts using it here) — built 2026-12-13
+
+Built as listed, plus product add/edit (to price the five unpriced products) and receipt details.
+Cost snapshot sources: ADR-012. Discount/refund/void storage: ADR-013.
 
 - Catalogue list/grid, search, category filter; phone single column, tablet split view.
 - Cart: steppers, line + cart discount, multi-buy rule applied automatically, optional customer,

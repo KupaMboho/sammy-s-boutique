@@ -1,6 +1,6 @@
 # Sammy's Boutique app — your guide
 
-This guide grows with each update. This version covers getting started.
+This guide grows with each update. This version covers getting started and selling.
 
 ## Installing the app
 
@@ -27,9 +27,64 @@ Your 23 products are already loaded from the supplier list.
 
 - **"Needs checking"** means the cost or pack size came from the handwritten list and hasn't been
   confirmed yet. Your profit figures are only as good as these costs, so confirming them is the most
-  useful thing you can do. (You'll be able to edit them in the next update.)
+  useful thing you can do.
 - **"Price to confirm"** means there's no selling price yet. Those products can't be sold until you set
   one.
+- **To change a product:** **Stock**, tap the product, change what you need, then **Save**. Turn off
+  **Still needs checking** once the price, cost and pack size are right. Changing a price never changes
+  past sales.
+- **To add a product:** **Stock → Add product**.
+- **Multi-buy deals** (like the Acrylic Brush, 2 for $3.00) go in the product's **Multi-buy** boxes.
+  The cart applies them by itself.
+
+## Day one: count your stock
+
+**Stock → Opening count.** For each product you have, type **how many** and tap **Save count**. The
+**cost each** is filled in from the supplier list. Check it, because your profit is worked out from it.
+Skip anything you don't have. You can stop and come back; each product saves on its own.
+
+## Making a sale
+
+1. **Sell** tab: tap a product to add one. Tap again to add another. Use the search box or the category
+   buttons to find things fast.
+2. On a phone, tap **View cart** at the bottom. On a tablet the cart is already on the right.
+3. In the cart:
+   - **− / +** changes how many. Going below 1 takes it out.
+   - **Discount** under an item takes money off that item ($ or %).
+   - **+ Discount on whole sale** takes money off everything.
+   - **Customer** (optional): pick someone or add them. Add their phone number to send the receipt
+     straight to their WhatsApp.
+   - **Where** (optional): the salon or area, so you remember later.
+4. Tap **Charge**.
+5. Choose how they paid:
+   - **Cash:** tap one of the note buttons (for example **$20.00**) or type what they gave you. The app
+     shows the **change to give**.
+   - **EcoCash, card or transfer:** tap it. The amount fills in. Add the reference if you like.
+   - **Paid two ways** (for example $10 EcoCash and the rest cash): tap both. Type the EcoCash amount;
+     cash covers the rest. Hold a button down to use only that method.
+6. Tap **Complete sale**.
+7. Send the receipt: **Send on WhatsApp** (a text message) or **Share PDF receipt** (a neat page you
+   can send on WhatsApp, email or anything else).
+
+Selling never waits for the internet and never stops because the app thinks you're out of stock. If
+you sell more than the app knew you had, the product shows **"Negative: recount"**.
+
+## Past sales, refunds and mistakes
+
+**Sales** tab shows every sale, newest first. Tap one to see it or resend the receipt.
+
+- **Refund items** is for goods that came back. Choose how many of each, say why, choose whether they
+  go **back in stock** (turn it off if opened or damaged), and how the money goes back.
+- **Void sale** is for a mistake, like ringing something up twice. Everything goes back in stock and
+  the money is marked as handed back. You can't void a sale that already has a refund.
+
+Nothing is ever deleted. Voided and refunded sales stay in the list, clearly marked, so your records
+always add up.
+
+## Receipt details
+
+**More → Receipt details** sets your business name, tagline, phone number and thank-you line. They
+appear on every receipt.
 
 ## Works without internet
 

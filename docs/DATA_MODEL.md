@@ -1,6 +1,6 @@
 # Data model
 
-The device schema is `apps/mobile/lib/db/schema.ts` (v1). The Postgres schema (Phase 5) mirrors it,
+The device schema is `apps/mobile/lib/db/schema.ts` (v2: v1 plus `sale_lines.cost_source`, ADR-012). The Postgres schema (Phase 5) mirrors it,
 adding `owner_id` (RLS key) and `server_updated_at` (pull watermark). Full DDL: `PLAN.md` §3.
 
 ## Conventions
@@ -22,7 +22,7 @@ adding `owner_id` (RLS key) and `server_updated_at` (pull watermark). Full DDL: 
 | `price_rules`                 | Multi-buy: `buy_qty` for `bundle_price_usd_cents` (e.g. 2 for $3.00).                                                                                                     | last write wins                            |
 | `suppliers`, `customers`      | Contacts. Customer totals and balances are derived, not stored.                                                                                                           | last write wins                            |
 | `purchases`, `purchase_lines` | Stock bought in ZAR at a recorded rate; packs → units; extra costs allocated; landed USD unit cost.                                                                       | header: forward status; lines: insert-only |
-| `sales`, `sale_lines`         | `kind` sale/layby/credit; status; snapshot price and cost per line.                                                                                                       | header: forward status; lines: insert-only |
+| `sales`, `sale_lines`         | `kind` sale/layby/credit; status; snapshot price and cost per line, with `cost_source` (ADR-012). Discount storage: ADR-013.                                              | header: forward status; lines: insert-only |
 | `payments`                    | Many per sale; cash/ecocash/card/bank_transfer/other; tendered + change for cash; refunds negative.                                                                       | insert-only                                |
 | `refunds`, `refund_lines`     | Reason, amount, whether stock returns.                                                                                                                                    | insert-only                                |
 | `stock_movements`             | Append-only ledger: opening, purchase, sale, refund, void, adjust_count, damaged, expired, personal_use, layby_reserve/release, purchase_void.                            | insert-only                                |

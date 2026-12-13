@@ -110,3 +110,38 @@ would overwrite each other's average.
 **Decision.** WAC is computed in `packages/core` from inbound movements (opening, purchase) in
 `occurred_at` order. `products.avg_cost_usd_cents` is a local cache recomputed after each receipt. Sale
 lines snapshot the cost at sale time (rule 3), so later recomputation never changes past profit.
+
+## ADR-012: Sale-line cost has a recorded source
+
+**Context.** Rule 3 says every sale line snapshots its cost. On day one most products have no counted or
+received stock, so there is no weighted average yet, and some have no supplier cost at all (OQ1, OQ4).
+Snapshotting 0 would overstate profit; refusing the sale would break rule 9.
+
+**Decision.** Migration v2 adds `sale_lines.cost_source`: `average` (WAC from the ledger), `list_estimate`
+(supplier list cost per unit in ZAR at the default rate), or `unknown` (cost 0). The sale goes through in
+every case. The Phase 3 dashboard reports how much of the period's profit rests on estimates or unknown
+costs.
+
+**Consequences.** Doing the opening count with costs on day one turns estimates into averages. The
+column must be mirrored in the Supabase baseline (Phase 5).
+
+## ADR-013: How discounts, refunds and voids are stored
+
+**Decision.**
+
+- Order on a line: multi-buy (automatic), then the line discount, then a share of the whole-sale
+  discount allocated by value (largest remainder, to the cent). `sale_lines.line_total_cents` includes
+  that share; the share itself is derived (gross − multi-buy − line discount − line total), not stored.
+  `sales.subtotal_cents` is the price after multi-buy deals.
+- A refund of `k` units returns `round(line_total × (refunded + k) / sold) − round(line_total ×
+refunded / sold)`, so refunding a line in pieces always adds up to exactly what was paid for it.
+- Void reverses each payment method with a negative `kind = 'refund'` payment and returns every unit
+  with a `void` movement. Only an unrefunded sale can be voided. Refunds write `refunds`, `refund_lines`,
+  one negative payment in the method Sammy picks, and `refund` movements only if the goods are
+  resaleable. Status moves forward only: `completed → partially_refunded → refunded`, or `completed →
+voided`.
+- Cash change is stored on the cash payment row (`tendered_cents`, `change_cents`); `amount_cents` is
+  what the sale kept. Only cash gives change.
+
+**Consequences.** Every money column reconciles: Σ line totals = sale total; Σ payments = 0 after a full
+refund or void. The opening count is once per product; later corrections are Phase 2 adjustments.
