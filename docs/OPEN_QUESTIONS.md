@@ -28,6 +28,9 @@ replaced by a guess. Tick and date an item when it is answered.
 - [ ] **OQ14 — Cash float.** The cash-up expects only the cash taken from sales. Does she start the day
       with change in her purse? If so, she counts it out first (the app says so); a float field can be
       added if that's a nuisance.
+- [ ] **OQ15 — Lay-by rules.** Is there a minimum deposit, a longest time to pay, and does she keep any of
+      the deposit if a lay-by is cancelled? The app allows any deposit (even none), any due date, and asks
+      her how much to give back on cancel, so it works either way; the answers only change the defaults.
 
 ## Technical
 

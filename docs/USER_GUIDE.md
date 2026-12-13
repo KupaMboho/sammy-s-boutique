@@ -1,6 +1,6 @@
 # Sammy's Boutique app — your guide
 
-This guide grows with each update. This version covers selling, stock, costs and your dashboard.
+This guide grows with each update. This version covers selling, stock, costs, customers, lay-bys and credit, and your dashboard.
 
 ## Installing the app
 
@@ -121,6 +121,33 @@ supplier and send the list to them on WhatsApp.
 
 **More → Expenses** records running costs such as transport, airtime and packaging. They come off your
 profit on the dashboard. Deleting an expense hides it; it is not wiped.
+
+## Customers
+
+**More → Customers** lists everyone, with what they owe. Tap a customer to see everything they've
+bought, edit their details, take a payment, or **Send balance on WhatsApp**, which sends a short
+message listing what's still open and the total.
+
+## Lay-bys
+
+At payment, choose **Lay-by** (add the customer in the cart first). Enter any deposit paid today and,
+if you like, a date it should be paid by. The goods are **set aside**: they still count as yours on
+the Stock screen ("2 on lay-by"), but they won't be counted as available to sell.
+
+- **Take a payment**: open the lay-by (from the customer, the sales list, or **More → Lay-bys &
+  credit**) and tap **Take a payment**. The app won't let you take more than is owed.
+- **Hand over**: once it's paid in full, tap **Hand over the goods**. It becomes a sale that day.
+- **Cancel**: tap **Cancel lay-by**, say why, and enter how much to give back (all, some or none).
+  The goods go back on the shelf; anything you keep counts as income.
+
+## Credit (pay later)
+
+At payment, choose **Credit**: the customer takes the goods now and pays later. Enter anything paid
+today. It counts as a sale straight away, and what's owed shows on the customer and in **More →
+Lay-bys & credit**, with overdue ones marked. If they bring something back while they still owe you,
+the return comes off what they owe instead of you paying out.
+
+A payment from the customer's page is shared across what they owe, oldest first.
 
 ## Your dashboard
 

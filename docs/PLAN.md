@@ -1,6 +1,6 @@
 # Sammy's Boutique POS — Build Plan (for approval)
 
-Status: **approved 2026-12-13.** Phases 0–3 complete (code; device acceptance pending). Decisions in §8 are answered; details in DECISIONS.md.
+Status: **approved 2026-12-13.** Phases 0–4 complete (code; device acceptance pending). Decisions in §8 are answered; details in DECISIONS.md.
 
 Changes made while building Phase 0: `products.list_cost_zar_cents` added (supplier list cost, pre-fills
 purchases and opening stock); receipt sequence moved from `settings` to the local `_device` table (it is
@@ -451,7 +451,9 @@ Outstanding credit/lay-by totals show once Phase 4 creates them.
 **Accept when:** every dashboard number equals the hand-checked fixture; the monthly PDF shares to
 WhatsApp; voided sales are excluded and refunds reduce revenue and COGS.
 
-### Phase 4 — Customers, credit, lay-bys
+### Phase 4 — Customers, credit, lay-bys — built 2026-12-13
+
+Built as listed. Rules: ADR-016 (migration v3 adds `sales.closed_at`). CSV files: OQ13 approved.
 
 - Customers list/detail with history and derived balance.
 - Lay-by: deposit, part-payments, reserve/release stock, completion, cancel.

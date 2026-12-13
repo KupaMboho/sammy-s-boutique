@@ -187,7 +187,7 @@ writers.
 
 - **Days are Harare dates** (`harareDate`). A sale at 00:30 on the 1st belongs to the 1st, though it is
   stored on the previous UTC day. Periods end today (week = Monday to today).
-- **A sale counts** unless it is voided, cancelled or an open lay-by (Phase 4 revisits lay-bys).
+- **A sale counts** unless it is voided, cancelled or an open lay-by. A lay-by counts on its hand-over day (ADR-016).
 - **A refund counts when it is given**, even for a sale from an earlier month. That month's numbers never
   change after the fact.
 - **Revenue** = sales total − refunds. **Cost of goods** = the cost snapshot on each line; a refund
@@ -206,3 +206,33 @@ writers.
 **Consequences.** Every figure is reproducible from the CSV exports. A margin is in basis points and
 formatted at the edge. Data is loaded per period with a coarse UTC window, which is enough for a
 one-person shop's volume.
+
+## ADR-016: Lay-bys, credit and balances
+
+**Context.** Phase 4 lets customers pay over time. The plan reuses `sales` and `payments` (§3) and asks
+that a lay-by reduce _available_ stock but not _on hand_.
+
+**Decision.**
+
+- **One sale row** with `kind = 'layby' | 'credit'`. A lay-by is `open` until handed over (`completed`)
+  or `cancelled`; a credit sale is `completed` at once, because the goods leave. Migration v3 adds
+  `sales.closed_at` (hand-over or cancel time). Lay-by and credit need a customer; a due date is optional.
+- **Balance is derived:** total − refunds − Σ payments (deposits and part-payments; a refund paid out is a
+  negative payment). Never stored. Payments may not exceed the balance (overpayment guard). Part-payments
+  record what Sammy kept; they give no change.
+- **Stock:** opening a lay-by writes `layby_reserve` (−qty). On hand ignores reservation movements;
+  reserved = −Σ of them; available = on hand − reserved. All on-hand SQL goes through
+  `lib/stock/sql.ts` so every screen agrees with core `stockOnHand`. Reservations never touch the
+  average cost. Hand-over writes `layby_release` (+qty) and `sale` (−qty); cancel writes `layby_release`.
+  Low-stock badges and the restock list use available stock.
+- **Cost** is snapshotted on the lines when the lay-by is opened (rule 3); the `sale` movements at
+  hand-over carry that cost.
+- **Reports:** a lay-by counts as a sale on its `closed_at` day, not when opened. Deposits show in the
+  payment mix and cash-up when received (they are cash in hand). On cancel, Sammy chooses how much to give
+  back (OQ15); what she keeps counts as income that day, with no cost of goods.
+- **Refunds on credit sales** come off what the customer owes first; only an overpaid remainder is handed
+  back (`refundPayout`). On an ordinary paid sale that is the whole refund, so nothing changed there.
+- **A customer payment** is spread over their open lay-bys and credit sales, oldest first.
+
+**Consequences.** The "who owes what" total equals the sum of open balances by construction (tested).
+`closed_at` must be mirrored in the Supabase schema in Phase 5.

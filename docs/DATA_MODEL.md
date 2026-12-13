@@ -13,28 +13,28 @@ adding `owner_id` (RLS key) and `server_updated_at` (pull watermark). Full DDL: 
 
 ## Tables
 
-| Table                         | Purpose                                                                                                                                                                   | Sync rule                                  |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| `settings`                    | Business name, tagline, receipt footer, default FX rate, low-stock default. One row.                                                                                      | last write wins                            |
-| `fx_rates`                    | History of rates Sammy set.                                                                                                                                               | insert-only                                |
-| `categories`                  | Gels, Prep & bonding, Acrylic, Tools, Files & brushes, Tips, Nail art, Other.                                                                                             | last write wins                            |
-| `products`                    | Name, brand code, variant, sell price (null = to confirm), supplier list cost (ZAR), avg cost cache, pack size, reorder level, photo, barcode (reserved), `needs_review`. | last write wins                            |
-| `price_rules`                 | Multi-buy: `buy_qty` for `bundle_price_usd_cents` (e.g. 2 for $3.00).                                                                                                     | last write wins                            |
-| `suppliers`, `customers`      | Contacts. Customer totals and balances are derived, not stored.                                                                                                           | last write wins                            |
-| `purchases`, `purchase_lines` | Stock bought in ZAR at a recorded rate; packs → units; extra costs allocated; landed USD unit cost.                                                                       | header: forward status; lines: insert-only |
-| `sales`, `sale_lines`         | `kind` sale/layby/credit; status; snapshot price and cost per line, with `cost_source` (ADR-012). Discount storage: ADR-013.                                              | header: forward status; lines: insert-only |
-| `payments`                    | Many per sale; cash/ecocash/card/bank_transfer/other; tendered + change for cash; refunds negative.                                                                       | insert-only                                |
-| `refunds`, `refund_lines`     | Reason, amount, whether stock returns.                                                                                                                                    | insert-only                                |
-| `stock_movements`             | Append-only ledger: opening, purchase, sale, refund, void, adjust_count, damaged, expired, personal_use, layby_reserve/release, purchase_void.                            | insert-only                                |
-| `expenses`                    | Transport, data/airtime, packaging, stock transport, other.                                                                                                               | last write wins                            |
-| `cash_ups`                    | Expected vs counted cash per day.                                                                                                                                         | insert-only                                |
+| Table                         | Purpose                                                                                                                                                                      | Sync rule                                  |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `settings`                    | Business name, tagline, receipt footer, default FX rate, low-stock default. One row.                                                                                         | last write wins                            |
+| `fx_rates`                    | History of rates Sammy set.                                                                                                                                                  | insert-only                                |
+| `categories`                  | Gels, Prep & bonding, Acrylic, Tools, Files & brushes, Tips, Nail art, Other.                                                                                                | last write wins                            |
+| `products`                    | Name, brand code, variant, sell price (null = to confirm), supplier list cost (ZAR), avg cost cache, pack size, reorder level, photo, barcode (reserved), `needs_review`.    | last write wins                            |
+| `price_rules`                 | Multi-buy: `buy_qty` for `bundle_price_usd_cents` (e.g. 2 for $3.00).                                                                                                        | last write wins                            |
+| `suppliers`, `customers`      | Contacts. Customer totals and balances are derived, not stored.                                                                                                              | last write wins                            |
+| `purchases`, `purchase_lines` | Stock bought in ZAR at a recorded rate; packs → units; extra costs allocated; landed USD unit cost.                                                                          | header: forward status; lines: insert-only |
+| `sales`, `sale_lines`         | `kind` sale/layby/credit; status; `closed_at` (lay-by hand-over/cancel, ADR-016); snapshot price and cost per line, with `cost_source` (ADR-012). Discount storage: ADR-013. | header: forward status; lines: insert-only |
+| `payments`                    | Many per sale; cash/ecocash/card/bank_transfer/other; tendered + change for cash; refunds negative.                                                                          | insert-only                                |
+| `refunds`, `refund_lines`     | Reason, amount, whether stock returns.                                                                                                                                       | insert-only                                |
+| `stock_movements`             | Append-only ledger: opening, purchase, sale, refund, void, adjust_count, damaged, expired, personal_use, layby_reserve/release, purchase_void.                               | insert-only                                |
+| `expenses`                    | Transport, data/airtime, packaging, stock transport, other.                                                                                                                  | last write wins                            |
+| `cash_ups`                    | Expected vs counted cash per day.                                                                                                                                            | insert-only                                |
 
 Local-only: `_outbox` (pending pushes), `_watermarks` (pull cursors), `_device` (device id, receipt
 prefix/sequence, seed import time), `_sync_conflicts` (LWW losers, for visibility).
 
 ## Derived values (never stored as truth)
 
-- **Stock on hand** = Σ movements. **Available** = on hand − open lay-by reservations.
+- **Stock on hand** = Σ movements except lay-by reservations. **Reserved** = −Σ `layby_reserve`/`layby_release`. **Available** = on hand − reserved (ADR-016).
 - **Average cost** = weighted average over inbound movements (ADR-011).
-- **Customer balance / lay-by balance** = sale total − Σ payments.
+- **Customer balance / lay-by balance** = sale total − refunds − Σ payments (ADR-016).
 - **Every dashboard number**, from sales, lines, payments, refunds, expenses.
