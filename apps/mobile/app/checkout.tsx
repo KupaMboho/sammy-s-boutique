@@ -3,9 +3,11 @@ import {
   PAYMENT_METHOD_LABELS,
   type PaymentMethod,
   type TenderEntry,
+  dueDateSchema,
   formatCents,
   formatUsd,
   parseAmountToCents,
+  planPartPayment,
   quickCashOptions,
   settleTenders,
 } from "@sammys/core";
@@ -22,7 +24,8 @@ import { Text } from "../components/ui/Text";
 import { TextField } from "../components/ui/TextField";
 import { useApp } from "../lib/AppProvider";
 import { useCart } from "../lib/cart/CartProvider";
-import { completeSale } from "../lib/sales/completeSale";
+import { type SaleType, completeSale } from "../lib/sales/completeSale";
+import { Segmented } from "../components/ui/Segmented";
 
 type Amounts = Partial<Record<PaymentMethod, string>>;
 
@@ -49,6 +52,9 @@ export default function CheckoutScreen() {
   const [amounts, setAmounts] = useState<Amounts>({});
   const [reference, setReference] = useState("");
   const [saving, setSaving] = useState(false);
+  const [saleType, setSaleType] = useState<SaleType>("sale");
+  const [dueText, setDueText] = useState("");
+  const isAccount = saleType !== "sale";
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const due = totals.totalCents;
@@ -59,7 +65,23 @@ export default function CheckoutScreen() {
     amountCents: cents ?? 0,
     reference: method === "cash" ? null : reference,
   }));
-  const settlement = badField ? null : settleTenders(due, tenders);
+  const settlement = badField || isAccount ? null : settleTenders(due, tenders);
+  // Lay-by and credit: what's paid today, which may be nothing (ADR-016).
+  let partError: string | null = null;
+  let paidToday = 0;
+  if (isAccount && !badField) {
+    try {
+      paidToday = planPartPayment(due, tenders).reduce((s, p) => s + p.amountCents, 0);
+    } catch (e) {
+      partError = e instanceof Error ? e.message : String(e);
+    }
+  }
+  const due_ = dueDateSchema.safeParse(dueText);
+  const dueError =
+    isAccount && !due_.success ? (due_.error.issues[0]?.message ?? "Due date") : null;
+  const ready = isAccount
+    ? !badField && partError === null && dueError === null && cart.customer !== null
+    : settlement?.ok === true;
   const nonCash = tenders.filter((t) => t.method !== "cash").reduce((s, t) => s + t.amountCents, 0);
   const cashDue = Math.max(due - nonCash, 0);
 
@@ -86,7 +108,7 @@ export default function CheckoutScreen() {
   };
 
   const complete = async () => {
-    if (!settlement?.ok || saving) return;
+    if (!ready || saving) return;
     setSaving(true);
     setSaveError(null);
     try {
@@ -103,6 +125,8 @@ export default function CheckoutScreen() {
         customerId: cart.customer?.id ?? null,
         locationNote: cart.locationNote,
         tenders,
+        kind: saleType,
+        dueDate: isAccount && due_.success ? due_.data : null,
       });
       dispatch({ type: "clear" });
       router.dismissAll();
@@ -128,6 +152,8 @@ export default function CheckoutScreen() {
       tone: "danger",
       text: `${PAYMENT_METHOD_LABELS[badField]}: enter an amount like 5.00`,
     };
+  } else if (isAccount && partError) {
+    status = { tone: "danger", text: partError };
   } else if (settlement && !settlement.ok) {
     if (settlement.reason === "underpaid")
       status = { tone: "warning", text: `Still owed: ${formatUsd(settlement.shortfallCents)}` };
@@ -144,13 +170,52 @@ export default function CheckoutScreen() {
     <Screen>
       <Stack.Screen options={{ headerShown: true, title: "Payment" }} />
       <Card style={styles.due}>
-        <Text tone="secondary">Amount due</Text>
+        <Text tone="secondary">{isAccount ? "Total" : "Amount due"}</Text>
         <Text variant="display">{formatUsd(due)}</Text>
         {cart.customer ? <Text tone="secondary">For {cart.customer.name}</Text> : null}
       </Card>
 
+      <Segmented
+        label="How"
+        value={saleType}
+        onChange={(t) => {
+          setSaleType(t);
+          setSaveError(null);
+          setAmounts({});
+        }}
+        options={[
+          { value: "sale", label: "Pay now" },
+          { value: "layby", label: "Lay-by" },
+          { value: "credit", label: "Credit" },
+        ]}
+      />
+      {isAccount ? (
+        <Text tone="secondary">
+          {saleType === "layby"
+            ? "The goods are set aside until it's paid off. Enter any deposit paid today."
+            : "She takes the goods now and pays later. Enter anything paid today."}
+        </Text>
+      ) : null}
+      {isAccount && !cart.customer ? (
+        <Banner
+          tone="warning"
+          title="Choose the customer first"
+          message="Go back to the cart and add who this is for."
+          onPress={() => router.back()}
+        />
+      ) : null}
+      {isAccount ? (
+        <TextField
+          label="Due by (optional)"
+          value={dueText}
+          onChangeText={setDueText}
+          placeholder="2026-12-31"
+          error={dueError ?? undefined}
+        />
+      ) : null}
+
       <Text variant="label" tone="secondary">
-        PAID WITH (tap to add a split)
+        {isAccount ? "PAID TODAY (tap to add a split)" : "PAID WITH (tap to add a split)"}
       </Text>
       <View style={styles.methods}>
         {PAYMENT_METHODS.map((method) => {
@@ -195,7 +260,16 @@ export default function CheckoutScreen() {
         />
       ) : null}
 
-      {methods.includes("cash") ? (
+      {methods.includes("cash") && isAccount ? (
+        <TextField
+          label="Cash paid today"
+          value={amounts.cash ?? ""}
+          onChangeText={(t) => setAmounts({ ...amounts, cash: t })}
+          keyboardType="decimal-pad"
+          placeholder="0.00"
+        />
+      ) : null}
+      {methods.includes("cash") && !isAccount ? (
         <View style={styles.cash}>
           <TextField
             label={`Cash received (${formatUsd(cashDue)} due in cash)`}
@@ -233,14 +307,28 @@ export default function CheckoutScreen() {
           )}
         </Card>
       ) : null}
+      {isAccount && !partError && !badField ? (
+        <Card>
+          <MoneyRow label="Paid today" value={formatUsd(paidToday)} />
+          <MoneyRow label="Still to pay" value={formatUsd(due - paidToday)} strong />
+        </Card>
+      ) : null}
       {saveError ? (
         <Banner tone="danger" title="The sale was not saved" message={saveError} />
       ) : null}
 
       <Button
-        label={saving ? "Saving…" : "Complete sale"}
+        label={
+          saving
+            ? "Saving…"
+            : saleType === "layby"
+              ? "Start lay-by"
+              : saleType === "credit"
+                ? "Record credit sale"
+                : "Complete sale"
+        }
         size="large"
-        disabled={!settlement?.ok || saving}
+        disabled={!ready || saving}
         onPress={complete}
       />
     </Screen>

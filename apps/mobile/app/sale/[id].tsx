@@ -1,4 +1,13 @@
-import { SALE_STATUS_LABELS, canRefund, canVoid, formatReceiptDate, formatUsd } from "@sammys/core";
+import {
+  ACCOUNT_KIND_LABELS,
+  SALE_STATUS_LABELS,
+  canCompleteLayby,
+  canRefund,
+  canVoid,
+  formatReceiptDate,
+  formatUsd,
+} from "@sammys/core";
+import { useState } from "react";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { semantic, space } from "@sammys/ui";
@@ -9,13 +18,37 @@ import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { Screen } from "../../components/ui/Screen";
 import { Text } from "../../components/ui/Text";
-import { toReceiptData } from "../../lib/sales/loadSale";
+import { useApp } from "../../lib/AppProvider";
+import { completeLayby } from "../../lib/accounts/accounts";
+import { saleBalance, toReceiptData } from "../../lib/sales/loadSale";
 import { useSale } from "../../lib/sales/useSale";
 
 export default function SaleDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { sale, business, error } = useSale(id);
+  const { sale, business, error, reload } = useSale(id);
+  const { repo, writeContext } = useApp();
   const router = useRouter();
+  const [actionError, setActionError] = useState<string | null>(null);
+  const balance = sale ? saleBalance(sale) : 0;
+  const isAccount = sale ? sale.kind !== "sale" : false;
+  const laybyOpen = sale?.kind === "layby" && sale.status === "open";
+  const canPay =
+    sale !== null &&
+    sale !== undefined &&
+    isAccount &&
+    balance > 0 &&
+    (laybyOpen || (sale.kind === "credit" && sale.status !== "voided"));
+
+  const handOver = async () => {
+    if (!sale) return;
+    setActionError(null);
+    try {
+      await completeLayby(repo, writeContext(), sale.id);
+      await reload();
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : String(e));
+    }
+  };
 
   return (
     <Screen>
@@ -25,13 +58,36 @@ export default function SaleDetailScreen() {
       {sale === null ? <Text>Sale not found.</Text> : null}
       {sale && business ? (
         <>
+          {isAccount ? (
+            <Badge tone="info" label={ACCOUNT_KIND_LABELS[sale.kind as "layby" | "credit"]} />
+          ) : null}
           {sale.status !== "completed" ? (
             <Badge
               tone={sale.status === "voided" ? "danger" : "warning"}
               label={SALE_STATUS_LABELS[sale.status]}
             />
           ) : null}
-          {sale.voidReason ? <Text tone="secondary">Voided: {sale.voidReason}</Text> : null}
+          {sale.voidReason ? (
+            <Text tone="secondary">
+              {sale.status === "cancelled" ? "Cancelled" : "Voided"}: {sale.voidReason}
+            </Text>
+          ) : null}
+          {isAccount && sale.status !== "voided" && sale.status !== "cancelled" ? (
+            <Card style={styles.refunds}>
+              <Text variant="heading">
+                {balance > 0 ? `Still to pay: ${formatUsd(balance)}` : "Paid in full"}
+              </Text>
+              {sale.dueDate && balance > 0 ? (
+                <Text tone="secondary">Due by {sale.dueDate}</Text>
+              ) : null}
+              {laybyOpen ? (
+                <Text tone="secondary">
+                  The goods are set aside. Hand them over once it's paid in full.
+                </Text>
+              ) : null}
+            </Card>
+          ) : null}
+          {actionError ? <Banner tone="danger" title={actionError} /> : null}
           {sale.locationNote ? <Text tone="secondary">Where: {sale.locationNote}</Text> : null}
 
           <ReceiptView data={toReceiptData(sale, business)} phone={sale.customerPhone} />
@@ -54,6 +110,22 @@ export default function SaleDetailScreen() {
           ) : null}
 
           <View style={styles.actions}>
+            {canPay ? (
+              <Button
+                label="Take a payment"
+                onPress={() => router.push({ pathname: "/pay", params: { saleId: sale.id } })}
+              />
+            ) : null}
+            {laybyOpen && canCompleteLayby(balance) ? (
+              <Button label="Hand over the goods" onPress={handOver} />
+            ) : null}
+            {laybyOpen ? (
+              <Button
+                label="Cancel lay-by"
+                variant="ghost"
+                onPress={() => router.push(`/layby-cancel/${sale.id}`)}
+              />
+            ) : null}
             {canRefund(sale.status) ? (
               <Button
                 label="Refund items"
