@@ -6,6 +6,7 @@
 
 import { z } from "zod";
 import { CATEGORY_KEYS } from "./catalogue";
+import { parseRate } from "./fx";
 import { parseAmountToCents } from "./money";
 import { isValidMultiBuy } from "./pricing";
 
@@ -97,3 +98,85 @@ export function fieldErrors(error: z.ZodError): Record<string, string> {
   }
   return out;
 }
+
+export const EXPENSE_CATEGORIES = [
+  "transport",
+  "data_airtime",
+  "packaging",
+  "stock_transport",
+  "other",
+] as const;
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+
+export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
+  transport: "Transport",
+  data_airtime: "Data & airtime",
+  packaging: "Packaging",
+  stock_transport: "Stock transport",
+  other: "Other",
+};
+
+const isoDate = (label: string) =>
+  z
+    .string()
+    .transform((v) => v.trim())
+    .refine(
+      (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)),
+      `${label}: use the form 2026-12-13`,
+    );
+
+const requiredMoney = (label: string) =>
+  optionalMoney(label).refine((v) => v !== null, `${label}: required`);
+
+export const expenseFormSchema = z.object({
+  spentOn: isoDate("Date"),
+  category: z.enum(EXPENSE_CATEGORIES),
+  amountUsd: requiredMoney("Amount").refine((v) => (v ?? 0) > 0, "Amount: more than 0"),
+  method: z.string().transform(blankToNull),
+  note: z.string().transform(blankToNull),
+});
+export type ExpenseFormInput = z.input<typeof expenseFormSchema>;
+export type ExpenseForm = z.output<typeof expenseFormSchema>;
+
+export const supplierFormSchema = z.object({
+  name: z
+    .string()
+    .transform((v) => v.trim())
+    .pipe(z.string().min(1, "Name: required")),
+  country: z.string().transform(blankToNull),
+  contactName: z.string().transform(blankToNull),
+  phone: z.string().transform(blankToNull),
+  notes: z.string().transform(blankToNull),
+});
+export type SupplierFormInput = z.input<typeof supplierFormSchema>;
+export type SupplierForm = z.output<typeof supplierFormSchema>;
+
+/** The purchase header: date, rate (e.g. "18.25") and extra costs in rand. */
+export const purchaseHeaderSchema = z.object({
+  purchasedOn: isoDate("Date"),
+  rate: z.string().transform((raw, ctx) => {
+    try {
+      return parseRate(raw);
+    } catch {
+      ctx.addIssue({ code: "custom", message: "Rate: rand per dollar, like 18.25" });
+      return z.NEVER;
+    }
+  }),
+  extraCostsZar: optionalMoney("Extra costs").transform((v) => v ?? 0),
+  note: z.string().transform(blankToNull),
+});
+export type PurchaseHeaderInput = z.input<typeof purchaseHeaderSchema>;
+
+/** One purchase line's typed fields. Packs and loose units default to 0. */
+export const purchaseLineSchema = z
+  .object({
+    packs: optionalCount("Packs", 0).transform((v) => v ?? 0),
+    packSize: optionalCount("Pack size", 1).refine((v) => v !== null, "Pack size: required"),
+    looseUnits: optionalCount("Loose units", 0).transform((v) => v ?? 0),
+    unitCostZar: requiredMoney("Cost each"),
+  })
+  .refine((l) => l.packs * (l.packSize ?? 1) + l.looseUnits > 0, {
+    message: "Enter packs or loose units",
+    path: ["packs"],
+  });
+export type PurchaseLineFormInput = z.input<typeof purchaseLineSchema>;

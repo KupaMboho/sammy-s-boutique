@@ -45,6 +45,8 @@ const COSTED_INBOUND: ReadonlySet<MovementType> = new Set(["opening", "purchase"
  *
  * Tracks the stock's total value in whole cents alongside the units:
  * - costed inbound (opening, purchase): value += qty × its cost
+ * - a voided purchase (purchase_void) takes its units back out at its own cost,
+ *   undoing that receipt's pull on the average
  * - anything else in or out (sales, refunds, voids, adjustments): moves at the
  *   current average, so it never changes the average
  * When stock has run to zero or below (offline oversell, ADR-007), the next
@@ -84,6 +86,14 @@ export function averageCost(movements: readonly LedgerMovement[]): Cents | null 
       }
       continue;
     }
+    if (m.qty < 0 && m.type === "purchase_void" && m.unitCostUsdCents !== null && units > 0) {
+      const outUnits = Math.min(-m.qty, units);
+      value = Math.max(value - outUnits * m.unitCostUsdCents, 0);
+      units += m.qty;
+      if (units > 0) average = divideRounded(value, units);
+      else value = 0;
+      continue;
+    }
     // Uncosted movement: moves at the current average.
     if (units > 0 && m.qty < 0) {
       const outUnits = Math.min(-m.qty, units);
@@ -100,4 +110,45 @@ export function averageCost(movements: readonly LedgerMovement[]): Cents | null 
 /** "Negative stock, recount" (ADR-007): sold more than the ledger knew about. */
 export function isNegativeStock(onHand: number): boolean {
   return onHand < 0;
+}
+
+/** The level at or below which a product is "low": its own, else the shop default. */
+export function lowStockLevel(reorderLevel: number | null, shopDefault: number): number {
+  return reorderLevel ?? shopDefault;
+}
+
+export function isLowStock(onHand: number, level: number): boolean {
+  return onHand <= level;
+}
+
+/**
+ * Packs to order so stock ends above the reorder level: the smallest whole number
+ * of packs that lifts on-hand past the level, and at least one. A floor, not a
+ * forecast: Phase 3 sales velocity can refine it.
+ */
+export function suggestedPacks(onHand: number, level: number, packSize: number): number {
+  if (!Number.isInteger(packSize) || packSize < 1) throw new RangeError("pack size must be 1+");
+  const needed = level + 1 - onHand;
+  return Math.max(1, Math.ceil(needed / packSize));
+}
+
+export const ADJUSTMENT_KINDS = ["adjust_count", "damaged", "expired", "personal_use"] as const;
+export type AdjustmentKind = (typeof ADJUSTMENT_KINDS)[number];
+
+export const ADJUSTMENT_LABELS: Record<AdjustmentKind, string> = {
+  adjust_count: "Recount",
+  damaged: "Damaged",
+  expired: "Expired",
+  personal_use: "Used myself",
+};
+
+/**
+ * The signed movement for an adjustment. A recount gives the number she counted
+ * and moves the difference (0 = nothing to record); the others take units out.
+ */
+export function adjustmentDelta(kind: AdjustmentKind, onHand: number, entered: number): number {
+  if (!Number.isInteger(entered) || entered < 0) throw new RangeError("Enter a whole number");
+  if (kind === "adjust_count") return entered - onHand;
+  if (entered === 0) throw new RangeError("Enter how many");
+  return -entered;
 }

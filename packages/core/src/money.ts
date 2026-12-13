@@ -144,6 +144,36 @@ export function formatZar(amount: Cents): string {
   return ZAR_FORMATTER.format(amount / 100);
 }
 
+/**
+ * Splits a non-negative amount across weights, to the cent, summing exactly
+ * (largest remainder; ties to the earlier part). Unlike a discount split, a share
+ * may exceed its weight: R60 transport on R30 of goods is real.
+ */
+export function allocateByWeight(amount: Cents, weights: readonly number[]): Cents[] {
+  assertCents(amount);
+  if (amount < 0) throw new MoneyError(`amount must not be negative, got ${amount}`);
+  if (weights.some((w) => !Number.isSafeInteger(w) || w < 0)) {
+    throw new MoneyError("weights must be non-negative integers");
+  }
+  const total = weights.reduce((a, b) => a + b, 0);
+  if (weights.length === 0) return [];
+  if (total === 0) {
+    if (amount === 0) return weights.map(() => 0);
+    throw new MoneyError("cannot allocate an amount across zero weights");
+  }
+  const floored = weights.map((w) => Math.floor((w * amount) / total));
+  let remainder = amount - floored.reduce((a, b) => a + b, 0);
+  const order = weights
+    .map((w, index) => ({ index, rem: (w * amount) % total }))
+    .sort((a, b) => b.rem - a.rem || a.index - b.index);
+  for (const { index } of order) {
+    if (remainder <= 0) break;
+    floored[index] = floored[index]! + 1;
+    remainder -= 1;
+  }
+  return floored;
+}
+
 /** "12.50" with no symbol or grouping: what a form field starts from. Round-trips with parseAmountToCents. */
 export function formatCents(amount: Cents): string {
   assertCents(amount);

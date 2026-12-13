@@ -12,4 +12,6 @@ export * from "./stock";
 export * from "./sales";
 export * from "./receipt";
 export * from "./schemas";
+export * from "./purchase";
+export * from "./restock";
 export { SEED_PRODUCTS_CSV } from "../seed/products";
