@@ -36,6 +36,5 @@ replaced by a guess. Tick and date an item when it is answered.
 - [ ] **OQ10 — Android package id.** Set to `com.sammyboutique.pos` as instructed (no "s" after
       "sammy", unlike the slug `sammys-boutique`). Permanent once on the Play Store; confirm the spelling
       before the first release build.
-- [ ] **OQ13 — CSV files.** Exports are shared as text, which pastes into Sheets/Excel. Sending real
-      `.csv` files needs `expo-file-system` (free, first-party Expo SDK module, not yet in the approved
-      stack). Approve adding it?
+- [x] **OQ13 — CSV files.** Approved 2026-12-13: `expo-file-system` added; exports are shared as `.csv`
+      files.

@@ -149,8 +149,8 @@ shows whether you're over or short. Counting again the same day replaces the fig
 
 - **Share report PDF**: a one-page report for this month or last month, ready to send on WhatsApp.
 - **Send summary on WhatsApp**: the key numbers as a message.
-- **Export**: sales, items sold, stock, purchases and expenses. They are sent as text; paste into
-  Google Sheets or Excel and they split into columns.
+- **Export**: sales, items sold, stock, purchases and expenses, each as a spreadsheet file (`.csv`)
+  that opens in Google Sheets or Excel.
 
 ## Works without internet
 

@@ -38,20 +38,20 @@ cut, and what is new.
 
 ### Kept from EBC (reused as-is or lightly adapted)
 
-| Area                                                   | Files                                                 | Change                                                           |
-| ------------------------------------------------------ | ----------------------------------------------------- | ---------------------------------------------------------------- |
-| Monorepo, Turbo, pnpm, ESLint, Prettier, strict TS, CI | root                                                  | rename done; drop RLS-guard job's EBC specifics                  |
-| Money                                                  | `packages/core/src/money.ts`                          | ZAR wording → generic `Cents`, add `formatUsd`/`formatZar`       |
-| CSV, HTML escaping, receipt HTML, WhatsApp text        | `core/csv.ts`, `html.ts`, `receipt.ts`, `whatsapp.ts` | restyle, USD                                                     |
-| Discount maths, cart totals, void, refund              | `core/discount.ts`, `cart.ts`, `void.ts`, `refund.ts` | drop hire/deposit branches                                       |
-| Stock ledger derivation                                | `core/stock.ts`                                       | add types, reserve/release                                       |
-| Sync engine + outbox + backoff + watermark             | `packages/sync/*`                                     | new table list; LWW for mutable rows (§4)                        |
-| Local DB + migrations via `PRAGMA user_version`        | `apps/pos/lib/db/*`                                   | new schema (§3)                                                  |
-| `writeLocal`, SyncProvider, status indicator           | `apps/pos/lib/sync/*`                                 | table list                                                       |
-| PIN unlock (bcryptjs)                                  | `PinUnlockScreen`, `core/auth.ts`                     | single owner PIN + biometrics                                    |
-| Design tokens                                          | `packages/ui/tokens.ts`                               | new palette (§7)                                                 |
-| Receipt to PDF / share                                 | `expo-print`, `expo-sharing`                          | —                                                                |
-| Printer transport interface                            | `apps/pos/lib/printing/transport.ts`                  | kept as an interface only, so a Bluetooth printer drops in later |
+| Area                                                   | Files                                                  | Change                                                           |
+| ------------------------------------------------------ | ------------------------------------------------------ | ---------------------------------------------------------------- |
+| Monorepo, Turbo, pnpm, ESLint, Prettier, strict TS, CI | root                                                   | rename done; drop RLS-guard job's EBC specifics                  |
+| Money                                                  | `packages/core/src/money.ts`                           | ZAR wording → generic `Cents`, add `formatUsd`/`formatZar`       |
+| CSV, HTML escaping, receipt HTML, WhatsApp text        | `core/csv.ts`, `html.ts`, `receipt.ts`, `whatsapp.ts`  | restyle, USD                                                     |
+| Discount maths, cart totals, void, refund              | `core/discount.ts`, `cart.ts`, `void.ts`, `refund.ts`  | drop hire/deposit branches                                       |
+| Stock ledger derivation                                | `core/stock.ts`                                        | add types, reserve/release                                       |
+| Sync engine + outbox + backoff + watermark             | `packages/sync/*`                                      | new table list; LWW for mutable rows (§4)                        |
+| Local DB + migrations via `PRAGMA user_version`        | `apps/pos/lib/db/*`                                    | new schema (§3)                                                  |
+| `writeLocal`, SyncProvider, status indicator           | `apps/pos/lib/sync/*`                                  | table list                                                       |
+| PIN unlock (bcryptjs)                                  | `PinUnlockScreen`, `core/auth.ts`                      | single owner PIN + biometrics                                    |
+| Design tokens                                          | `packages/ui/tokens.ts`                                | new palette (§7)                                                 |
+| Receipt to PDF / share                                 | `expo-print`, `expo-sharing`, `expo-file-system` (CSV) | —                                                                |
+| Printer transport interface                            | `apps/pos/lib/printing/transport.ts`                   | kept as an interface only, so a Bluetooth printer drops in later |
 
 ### Cut (EBC-only)
 
@@ -436,7 +436,7 @@ reorder level with suggested packs.
 
 ### Phase 3 — Performance dashboard — built 2026-12-13
 
-Built as listed. Counting rules: ADR-015. CSV export goes out as text until OQ13 is answered.
+Built as listed. Counting rules: ADR-015. CSV files via `expo-file-system` (OQ13, approved).
 Outstanding credit/lay-by totals show once Phase 4 creates them.
 
 - Period picker (today/week/month/custom); revenue, sales count, average sale, gross profit & margin,

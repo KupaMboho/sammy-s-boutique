@@ -25,7 +25,7 @@ import {
   monthlyReportHtml,
 } from "../lib/reports/exports";
 import { loadReport } from "../lib/reports/loadReport";
-import { shareCsvText, shareReportPdf } from "../lib/reports/share";
+import { shareCsvFile, shareReportPdf } from "../lib/reports/share";
 import { sendWhatsAppText } from "../lib/receipts/share";
 import { loadBusiness } from "../lib/sales/loadSale";
 import { todayInHarare } from "../lib/settings/fx";
@@ -74,7 +74,7 @@ export default function ReportsScreen() {
   const shareCsv = (dataset: ExportDataset) =>
     run(dataset, async () => {
       const csv = await exportCsv(repo, dataset, month);
-      await shareCsvText(csv, `${EXPORT_LABELS[dataset]}, ${title}`);
+      await shareCsvFile(csv, `${EXPORT_LABELS[dataset]}, ${title}`);
     });
 
   return (
@@ -116,8 +116,8 @@ export default function ReportsScreen() {
       </Text>
       <Card style={styles.group}>
         <Text variant="caption" tone="secondary">
-          Sent as text: paste it into Google Sheets or Excel and it splits into columns. Stock is as
-          of today; everything else covers {title}.
+          Each opens as a .csv file in Google Sheets or Excel. Stock is as of today; everything else
+          covers {title}.
         </Text>
         {EXPORT_DATASETS.map((d) => (
           <Button

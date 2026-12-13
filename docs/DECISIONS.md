@@ -200,8 +200,8 @@ writers.
 - **Slow movers**: stock on hand not sold in the last 30/60/90 days, valued at average cost, as of today.
 - **Cash-up**: expected = cash payments (already net of change) − cash refunds that Harare day. No float.
   One cash-up per day; counting again replaces it.
-- **CSV export is shared as text** until a file module is approved (OQ13). Text cells are made
-  formula-safe; amounts stay plain numbers.
+- **CSV export is shared as `.csv` files** (written to the cache folder with `expo-file-system`,
+  approved under OQ13). Text cells are made formula-safe; amounts stay plain numbers.
 
 **Consequences.** Every figure is reproducible from the CSV exports. A margin is in basis points and
 formatted at the edge. Data is loaded per period with a coarse UTC window, which is enough for a
