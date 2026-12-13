@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "Sammy's Boutique",
+    "slug": "sammys-boutique",
+    "owner": "gladman-creative-designs",
+    "scheme": "sammysboutique",
+    "version": "0.1.0",
+    "orientation": "default",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
+    "backgroundColor": "#FFFFFF",
+    "ios": {
+      "bundleIdentifier": "com.sammyboutique.pos",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.sammyboutique.pos",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#D6246E"
+      },
+      "blockedPermissions": ["android.permission.RECORD_AUDIO"]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-secure-store",
+      [
+        "expo-local-authentication",
+        { "faceIDPermission": "Unlock Sammy's Boutique with Face ID." }
+      ],
+      [
+        "expo-splash-screen",
+        { "backgroundColor": "#FFFFFF", "image": "./assets/splash-icon.png", "imageWidth": 160 }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

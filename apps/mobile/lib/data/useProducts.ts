@@ -1,0 +1,92 @@
+import { useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
+import { useApp } from "../AppProvider";
+
+export interface ProductListItem {
+  readonly id: string;
+  readonly name: string;
+  readonly variant: string | null;
+  readonly categoryKey: string | null;
+  readonly categoryName: string | null;
+  readonly sellPriceUsdCents: number | null;
+  readonly listCostZarCents: number | null;
+  readonly packSize: number;
+  readonly needsReview: boolean;
+  readonly reviewNote: string | null;
+  readonly isActive: boolean;
+  /** Sum of stock_movements (rule 3). Never a stored column. */
+  readonly onHand: number;
+  readonly multiBuy: { readonly qty: number; readonly priceUsdCents: number } | null;
+}
+
+interface Row {
+  id: string;
+  name: string;
+  variant: string | null;
+  category_key: string | null;
+  category_name: string | null;
+  sell_price_usd_cents: number | null;
+  list_cost_zar_cents: number | null;
+  pack_size: number;
+  needs_review: number;
+  review_note: string | null;
+  is_active: number;
+  on_hand: number;
+  buy_qty: number | null;
+  bundle_price_usd_cents: number | null;
+}
+
+const QUERY = `
+  select p.id, p.name, p.variant, c.key as category_key, c.name as category_name,
+         p.sell_price_usd_cents, p.list_cost_zar_cents, p.pack_size, p.needs_review, p.review_note, p.is_active,
+         coalesce((select sum(m.qty) from stock_movements m where m.product_id = p.id and m.deleted_at is null), 0) as on_hand,
+         r.buy_qty, r.bundle_price_usd_cents
+  from products p
+  left join categories c on c.id = p.category_id
+  left join price_rules r on r.product_id = p.id and r.is_active = 1 and r.deleted_at is null
+  where p.deleted_at is null
+  order by coalesce(c.sort_order, 999), p.name collate nocase`;
+
+/** Products with derived stock, reloaded whenever the screen gains focus. */
+export function useProducts() {
+  const { db } = useApp();
+  const [products, setProducts] = useState<readonly ProductListItem[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const rows = await db.getAllAsync<Row>(QUERY);
+      setProducts(
+        rows.map((r) => ({
+          id: r.id,
+          name: r.name,
+          variant: r.variant,
+          categoryKey: r.category_key,
+          categoryName: r.category_name,
+          sellPriceUsdCents: r.sell_price_usd_cents,
+          listCostZarCents: r.list_cost_zar_cents,
+          packSize: r.pack_size,
+          needsReview: r.needs_review === 1,
+          reviewNote: r.review_note,
+          isActive: r.is_active === 1,
+          onHand: r.on_hand,
+          multiBuy:
+            r.buy_qty !== null && r.bundle_price_usd_cents !== null
+              ? { qty: r.buy_qty, priceUsdCents: r.bundle_price_usd_cents }
+              : null,
+        })),
+      );
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }, [db]);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  return { products, error, reload: load };
+}

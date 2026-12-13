@@ -1,0 +1,251 @@
+/**
+ * The device's SQLite schema: the source of truth on the device (docs/DATA_MODEL.md).
+ *
+ * Mirrors the Postgres schema in docs/PLAN.md §3, minus `owner_id` and
+ * `server_updated_at` (server-only). Types: TEXT for UUIDs, enums, dates and
+ * ISO-8601 UTC timestamps (they sort correctly as text); INTEGER for cents,
+ * quantities, rates (×10 000) and booleans (0/1). No REAL anywhere: money is never
+ * a float (rule 1).
+ *
+ * No foreign keys: rows arrive by sync in any order, and a sale line must not be
+ * rejected because its product row lands a second later. Integrity is checked in
+ * packages/core and by the server.
+ *
+ * Every synced table carries the five shared columns (rule 6):
+ *   id, created_at, updated_at, deleted_at, device_id
+ *
+ * Migrations are append-only: never edit a shipped entry, add a new one. Applied in
+ * order and tracked with `PRAGMA user_version` (lib/db/migrate.ts).
+ */
+
+const SHARED = `
+    id text primary key,
+    created_at text not null,
+    updated_at text not null,
+    deleted_at text,
+    device_id text not null`;
+
+export const MIGRATIONS: readonly string[] = [
+  // v1: full v1 data model
+  `
+  create table settings (${SHARED},
+    business_name text not null,
+    tagline text not null,
+    receipt_footer text,
+    phone text,
+    default_zar_per_usd_e4 integer not null check (default_zar_per_usd_e4 > 0),
+    low_stock_default integer not null default 3
+  );
+
+  create table fx_rates (${SHARED},
+    effective_date text not null,
+    zar_per_usd_e4 integer not null check (zar_per_usd_e4 > 0),
+    note text
+  );
+
+  create table categories (${SHARED},
+    key text not null,
+    name text not null,
+    sort_order integer not null default 0
+  );
+
+  create table products (${SHARED},
+    category_id text,
+    name text not null,
+    brand_code text,
+    variant text,
+    sell_price_usd_cents integer check (sell_price_usd_cents >= 0),
+    list_cost_zar_cents integer check (list_cost_zar_cents >= 0),
+    avg_cost_usd_cents integer,
+    pack_size integer not null default 1 check (pack_size > 0),
+    reorder_level integer,
+    photo_path text,
+    barcode text,
+    is_active integer not null default 1,
+    needs_review integer not null default 0,
+    review_note text
+  );
+  create index idx_products_category on products (category_id);
+  create index idx_products_name on products (name);
+
+  create table price_rules (${SHARED},
+    product_id text not null,
+    buy_qty integer not null check (buy_qty >= 2),
+    bundle_price_usd_cents integer not null check (bundle_price_usd_cents >= 0),
+    is_active integer not null default 1
+  );
+  create index idx_price_rules_product on price_rules (product_id);
+
+  create table suppliers (${SHARED},
+    name text not null,
+    country text,
+    currency text not null default 'ZAR',
+    contact_name text,
+    phone text,
+    notes text
+  );
+
+  create table customers (${SHARED},
+    name text not null,
+    phone text,
+    business_name text,
+    notes text
+  );
+  create index idx_customers_name on customers (name);
+
+  create table purchases (${SHARED},
+    supplier_id text,
+    purchased_on text not null,
+    currency text not null default 'ZAR' check (currency in ('ZAR','USD')),
+    zar_per_usd_e4 integer not null check (zar_per_usd_e4 > 0),
+    goods_total_zar_cents integer not null,
+    extra_costs_zar_cents integer not null default 0,
+    status text not null default 'received' check (status in ('draft','received','voided')),
+    void_reason text,
+    note text
+  );
+
+  create table purchase_lines (${SHARED},
+    purchase_id text not null,
+    product_id text not null,
+    packs integer not null default 0,
+    pack_size integer not null,
+    loose_units integer not null default 0,
+    units integer not null check (units > 0),
+    unit_cost_zar_cents integer not null,
+    allocated_extra_zar_cents integer not null default 0,
+    landed_unit_cost_usd_cents integer not null
+  );
+  create index idx_purchase_lines_purchase on purchase_lines (purchase_id);
+
+  create table sales (${SHARED},
+    receipt_no text not null unique,
+    sold_at text not null,
+    customer_id text,
+    location_note text,
+    kind text not null default 'sale' check (kind in ('sale','layby','credit')),
+    status text not null check (status in ('completed','open','voided','refunded','partially_refunded','cancelled')),
+    subtotal_cents integer not null,
+    line_discount_cents integer not null default 0,
+    cart_discount_cents integer not null default 0,
+    total_cents integer not null,
+    due_date text,
+    void_reason text
+  );
+  create index idx_sales_sold_at on sales (sold_at);
+  create index idx_sales_customer on sales (customer_id);
+
+  create table sale_lines (${SHARED},
+    sale_id text not null,
+    product_id text not null,
+    product_name text not null,
+    qty integer not null check (qty > 0),
+    unit_price_usd_cents integer not null,
+    unit_cost_usd_cents integer not null,
+    price_rule_id text,
+    multibuy_discount_cents integer not null default 0,
+    line_discount_cents integer not null default 0,
+    line_total_cents integer not null
+  );
+  create index idx_sale_lines_sale on sale_lines (sale_id);
+  create index idx_sale_lines_product on sale_lines (product_id);
+
+  create table payments (${SHARED},
+    sale_id text not null,
+    paid_at text not null,
+    method text not null check (method in ('cash','ecocash','card','bank_transfer','other')),
+    amount_cents integer not null,
+    tendered_cents integer,
+    change_cents integer,
+    reference text,
+    kind text not null default 'payment' check (kind in ('payment','deposit','refund'))
+  );
+  create index idx_payments_sale on payments (sale_id);
+  create index idx_payments_paid_at on payments (paid_at);
+
+  create table refunds (${SHARED},
+    sale_id text not null,
+    refunded_at text not null,
+    reason text not null,
+    amount_cents integer not null,
+    restock integer not null default 1
+  );
+
+  create table refund_lines (${SHARED},
+    refund_id text not null,
+    sale_line_id text not null,
+    qty integer not null check (qty > 0),
+    amount_cents integer not null
+  );
+
+  create table stock_movements (${SHARED},
+    product_id text not null,
+    occurred_at text not null,
+    qty integer not null check (qty <> 0),
+    type text not null check (type in ('opening','purchase','sale','refund','void',
+      'adjust_count','damaged','expired','personal_use',
+      'layby_reserve','layby_release','purchase_void')),
+    unit_cost_usd_cents integer,
+    ref_table text,
+    ref_id text,
+    reason text
+  );
+  create index idx_stock_movements_product on stock_movements (product_id, occurred_at);
+
+  create table expenses (${SHARED},
+    spent_on text not null,
+    category text not null check (category in ('transport','data_airtime','packaging','stock_transport','other')),
+    amount_usd_cents integer not null check (amount_usd_cents >= 0),
+    method text,
+    note text
+  );
+
+  create table cash_ups (${SHARED},
+    business_date text not null,
+    expected_cash_cents integer not null,
+    counted_cash_cents integer not null,
+    variance_cents integer not null,
+    note text
+  );
+
+  -- Local-only tables (never synced) ---------------------------------------
+
+  create table _outbox (
+    id text primary key,
+    "table" text not null,
+    op text not null,
+    row_id text not null,
+    payload text not null,
+    created_at text not null,
+    attempts integer not null default 0,
+    last_attempt_at text,
+    last_error text,
+    next_retry_at text,
+    status text not null default 'pending'
+  );
+  create index idx_outbox_status on _outbox (status, created_at);
+
+  create table _watermarks (
+    "table" text primary key,
+    value text
+  );
+
+  create table _device (
+    id text primary key,
+    receipt_prefix text not null,
+    next_receipt_seq integer not null default 1,
+    seed_imported_at text,
+    created_at text not null
+  );
+
+  create table _sync_conflicts (
+    id text primary key,
+    "table" text not null,
+    row_id text not null,
+    local_payload text not null,
+    remote_payload text not null,
+    resolved_as text not null,
+    created_at text not null
+  );
+  `,
+];
