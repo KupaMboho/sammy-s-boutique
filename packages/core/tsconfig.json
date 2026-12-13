@@ -6,5 +6,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["src/**/*", "seed/**/*"]
+  "include": ["src/**/*", "seed/**/*", "test/**/*"]
 }
