@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sammy's Boutique — Install the app</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <style>
+    :root { --pink:#D6246E; --pink-dark:#B81D5E; --blush:#F9D3E2; --plum:#5B2A86; --ink:#141414; --muted:#5A4D54; --surface:#FAF6F8; --border:#E4DADF; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:#fff; line-height:1.5; }
+    main { max-width: 34rem; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
+    header { display:flex; align-items:center; gap:1rem; margin-bottom:1.5rem; }
+    header img { width:64px; height:64px; }
+    h1 { font-size:1.5rem; margin:0; }
+    .tag { color:var(--muted); margin:0; }
+    .card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:1.25rem; margin:1rem 0; }
+    .btn { display:block; text-align:center; background:var(--pink); color:#fff; text-decoration:none; font-weight:600; font-size:1.1rem; padding:1rem; border-radius:12px; min-height:56px; }
+    .btn:hover, .btn:focus-visible { background:var(--pink-dark); }
+    .btn[aria-disabled="true"] { background:var(--border); color:var(--muted); pointer-events:none; }
+    ol { padding-left:1.25rem; } li { margin:.4rem 0; }
+    h2 { font-size:1.1rem; color:var(--plum); margin:0 0 .5rem; }
+    small { color:var(--muted); }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <img src="logo.svg" alt="">
+      <div>
+        <h1>Sammy's Boutique</h1>
+        <p class="tag">Nail supplies, delivered.</p>
+      </div>
+    </header>
+
+    <div class="card">
+      <h2>Install on your Android phone or tablet</h2>
+      <!-- Replace href with the EAS build link when the first preview build exists. -->
+      <a class="btn" id="download" href="#" aria-disabled="true">Download link coming soon</a>
+      <ol>
+        <li>Open this page on the phone or tablet, then tap <strong>Download</strong>.</li>
+        <li>When the download finishes, tap the file to open it.</li>
+        <li>If Android asks, allow your browser to <strong>install unknown apps</strong>. This is normal for apps not from the Play Store.</li>
+        <li>Tap <strong>Install</strong>, then <strong>Open</strong>.</li>
+        <li>Create your 4-digit PIN. You'll use it every time you open the app.</li>
+      </ol>
+    </div>
+
+    <div class="card">
+      <h2>Good to know</h2>
+      <ul>
+        <li>The app works with no internet. Your sales are saved on the phone.</li>
+        <li>Updating? Download and install the new version over the old one. Your data stays.</li>
+      </ul>
+    </div>
+
+    <small>Built by Gladman Creative Designs.</small>
+  </main>
+</body>
+</html>
