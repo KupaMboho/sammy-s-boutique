@@ -25,6 +25,9 @@ replaced by a guess. Tick and date an item when it is answered.
 - [ ] **OQ12 — Refund method.** The app defaults a refund to the method that took the most money, and she
       can change it. Does she ever refund EcoCash payments in cash (or the reverse)? No change needed
       either way; it tells us whether the cash-up in Phase 3 must allow for it.
+- [ ] **OQ14 — Cash float.** The cash-up expects only the cash taken from sales. Does she start the day
+      with change in her purse? If so, she counts it out first (the app says so); a float field can be
+      added if that's a nuisance.
 
 ## Technical
 
@@ -33,3 +36,6 @@ replaced by a guess. Tick and date an item when it is answered.
 - [ ] **OQ10 — Android package id.** Set to `com.sammyboutique.pos` as instructed (no "s" after
       "sammy", unlike the slug `sammys-boutique`). Permanent once on the Play Store; confirm the spelling
       before the first release build.
+- [ ] **OQ13 — CSV files.** Exports are shared as text, which pastes into Sheets/Excel. Sending real
+      `.csv` files needs `expo-file-system` (free, first-party Expo SDK module, not yet in the approved
+      stack). Approve adding it?

@@ -1,6 +1,6 @@
 # Sammy's Boutique app — your guide
 
-This guide grows with each update. This version covers getting started and selling.
+This guide grows with each update. This version covers selling, stock, costs and your dashboard.
 
 ## Installing the app
 
@@ -120,7 +120,37 @@ supplier and send the list to them on WhatsApp.
 ## Expenses
 
 **More → Expenses** records running costs such as transport, airtime and packaging. They come off your
-profit in the dashboard update. Deleting an expense hides it; it is not wiped.
+profit on the dashboard. Deleting an expense hides it; it is not wiped.
+
+## Your dashboard
+
+The **Dashboard** tab shows how you're doing for today, this week (from Monday), this month, or any
+dates you choose under **Custom**:
+
+- **Revenue**: what you sold, less refunds. **Gross profit**: revenue less what the goods cost you.
+  **Net profit**: gross profit less expenses and stock you lost (damaged, expired, used yourself).
+- **Best sellers** by profit or by units, and profit by category and by product.
+- **How customers paid**, and your **top customers**.
+- **Slow movers**: stock that hasn't sold in 30, 60 or 90 days, and how much money is sitting in it.
+
+Voided sales never count. A refund counts on the day you gave it. If a product had no counted or
+received stock when you sold it, the app used the supplier price as its cost, and the dashboard tells
+you so. Receiving stock fixes that for later sales.
+
+## Cash-up
+
+At the end of the day, **Dashboard → Cash-up** shows the cash you should have from sales (after change
+and cash refunds). Count your cash, **leaving out any float you started with**, and enter it. The app
+shows whether you're over or short. Counting again the same day replaces the figure.
+
+## Monthly report and exports
+
+**Dashboard → Reports & export**:
+
+- **Share report PDF**: a one-page report for this month or last month, ready to send on WhatsApp.
+- **Send summary on WhatsApp**: the key numbers as a message.
+- **Export**: sales, items sold, stock, purchases and expenses. They are sent as text; paste into
+  Google Sheets or Excel and they split into columns.
 
 ## Works without internet
 

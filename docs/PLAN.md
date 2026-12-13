@@ -1,6 +1,6 @@
 # Sammy's Boutique POS — Build Plan (for approval)
 
-Status: **approved 2026-12-13.** Phases 0–2 complete (code; device acceptance pending). Decisions in §8 are answered; details in DECISIONS.md.
+Status: **approved 2026-12-13.** Phases 0–3 complete (code; device acceptance pending). Decisions in §8 are answered; details in DECISIONS.md.
 
 Changes made while building Phase 0: `products.list_cost_zar_cents` added (supplier list cost, pre-fills
 purchases and opening stock); receipt sequence moved from `settings` to the local `_device` table (it is
@@ -434,7 +434,10 @@ restock suggestion: ADR-014.
 landed cost; the product's average cost updates; the restock list lists every product at/below its
 reorder level with suggested packs.
 
-### Phase 3 — Performance dashboard
+### Phase 3 — Performance dashboard — built 2026-12-13
+
+Built as listed. Counting rules: ADR-015. CSV export goes out as text until OQ13 is answered.
+Outstanding credit/lay-by totals show once Phase 4 creates them.
 
 - Period picker (today/week/month/custom); revenue, sales count, average sale, gross profit & margin,
   net profit after expenses; profit by product & category; best sellers (units/profit); slow movers

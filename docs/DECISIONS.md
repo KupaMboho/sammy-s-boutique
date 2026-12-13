@@ -175,3 +175,34 @@ average (ADR-011). Several small calls had to be made on the way.
 **Consequences.** Hand-checked acceptance case: 2 packs × 12 at R15 + R60 transport at 18.00 →
 R420 / 24 units / 18 = 97c per unit. A voided purchase after sales slightly shifts later costs, which is
 accepted for a one-person shop.
+
+## ADR-015: How the dashboard counts
+
+**Context.** Phase 3 turns the ledger into numbers Sammy acts on. The rules must be fixed and tested, or
+the same month gives different answers on different screens.
+
+**Decision.** All maths is in `packages/core/src/reports.ts`; the app only loads rows. Checked against a
+hand-worked month (`packages/core/test/fixtures/month.ts`) and against the real sale, void and refund
+writers.
+
+- **Days are Harare dates** (`harareDate`). A sale at 00:30 on the 1st belongs to the 1st, though it is
+  stored on the previous UTC day. Periods end today (week = Monday to today).
+- **A sale counts** unless it is voided, cancelled or an open lay-by (Phase 4 revisits lay-bys).
+- **A refund counts when it is given**, even for a sale from an earlier month. That month's numbers never
+  change after the fact.
+- **Revenue** = sales total − refunds. **Cost of goods** = the cost snapshot on each line; a refund
+  takes its cost back out only if the goods went back into stock. An unsaleable return stays a cost.
+- **Net profit** = gross profit − expenses − stock written off. Write-offs are damaged, expired, used and
+  recount movements at the cost stored on the movement; a recount that finds stock reduces the loss.
+- **Estimated costs are disclosed.** The dashboard and PDF say how many items used the supplier list
+  price or had no cost (ADR-012).
+- **Payment mix** nets refunds and void reversals per method, so it adds up to revenue for cash sales.
+- **Slow movers**: stock on hand not sold in the last 30/60/90 days, valued at average cost, as of today.
+- **Cash-up**: expected = cash payments (already net of change) − cash refunds that Harare day. No float.
+  One cash-up per day; counting again replaces it.
+- **CSV export is shared as text** until a file module is approved (OQ13). Text cells are made
+  formula-safe; amounts stay plain numbers.
+
+**Consequences.** Every figure is reproducible from the CSV exports. A margin is in basis points and
+formatted at the edge. Data is loaded per period with a coarse UTC window, which is enough for a
+one-person shop's volume.
