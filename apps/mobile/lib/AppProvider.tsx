@@ -5,12 +5,19 @@ import { breakpoint, semantic, space } from "@sammys/ui";
 import { Button } from "../components/ui/Button";
 import { Text } from "../components/ui/Text";
 import { getDb } from "./db";
+import { newId } from "./db/ids";
+import { type Db, expoDb } from "./db/port";
+import type { WriteContext } from "./db/writeLocal";
 import { type DeviceRow, ensureDevice } from "./device";
 import { importSeedIfNeeded } from "./seed/importSeed";
 
 interface AppState {
   readonly db: SQLiteDatabase;
+  /** The same database behind the repositories' interface. */
+  readonly repo: Db;
   readonly device: DeviceRow;
+  /** One clock reading and this device's id, for a single user action's writes. */
+  readonly writeContext: () => WriteContext;
 }
 
 const AppContext = createContext<AppState | null>(null);
@@ -33,7 +40,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         breakpoint.tablet;
       const device = await ensureDevice(db, isTablet);
       await importSeedIfNeeded(db, device.id);
-      setState({ db, device });
+      setState({
+        db,
+        repo: expoDb(db),
+        device,
+        writeContext: () => ({ deviceId: device.id, now: new Date().toISOString(), newId }),
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }

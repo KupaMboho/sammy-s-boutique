@@ -43,6 +43,22 @@ export default function MoreScreen() {
       </Card>
 
       <Text variant="label" tone="secondary">
+        SHOP
+      </Text>
+      <Card style={styles.group}>
+        <Button
+          label="Receipt details"
+          variant="secondary"
+          onPress={() => router.push("/receipt-settings")}
+        />
+        <Button
+          label="Opening stock count"
+          variant="secondary"
+          onPress={() => router.push("/opening-stock")}
+        />
+      </Card>
+
+      <Text variant="label" tone="secondary">
         SECURITY
       </Text>
       <Card style={styles.group}>

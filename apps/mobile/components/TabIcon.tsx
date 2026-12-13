@@ -1,7 +1,7 @@
 import type { ColorValue } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 
-type Name = "sell" | "stock" | "dashboard" | "more";
+type Name = "sell" | "sales" | "stock" | "dashboard" | "more";
 
 /** Simple line icons drawn with react-native-svg, so no icon-font dependency. */
 export function TabIcon({
@@ -26,6 +26,12 @@ export function TabIcon({
         <>
           <Path d="M6 7h12l-1 13H7L6 7z" {...stroke} />
           <Path d="M9 7a3 3 0 0 1 6 0" {...stroke} />
+        </>
+      ) : null}
+      {name === "sales" ? (
+        <>
+          <Path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z" {...stroke} />
+          <Path d="M9 8h6M9 12h6M9 16h3" {...stroke} />
         </>
       ) : null}
       {name === "stock" ? (

@@ -5,6 +5,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { semantic } from "@sammys/ui";
 import { SetPinScreen, UnlockScreen } from "../components/LockScreen";
 import { AppProvider } from "../lib/AppProvider";
+import { CartProvider } from "../lib/cart/CartProvider";
 import { LockProvider, useLock } from "../lib/lock/LockProvider";
 
 export default function RootLayout() {
@@ -13,7 +14,9 @@ export default function RootLayout() {
       <StatusBar style="dark" />
       <LockProvider>
         <AppProvider>
-          <LockedApp />
+          <CartProvider>
+            <LockedApp />
+          </CartProvider>
         </AppProvider>
       </LockProvider>
     </SafeAreaProvider>
@@ -35,6 +38,9 @@ function LockedApp() {
           screenOptions={{
             headerShown: false,
             contentStyle: { backgroundColor: semantic.background },
+            headerTintColor: semantic.primary,
+            headerTitleStyle: { color: semantic.textPrimary },
+            headerStyle: { backgroundColor: semantic.background },
           }}
         />
       </View>

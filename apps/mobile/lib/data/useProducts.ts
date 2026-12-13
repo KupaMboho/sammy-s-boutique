@@ -16,7 +16,14 @@ export interface ProductListItem {
   readonly isActive: boolean;
   /** Sum of stock_movements (rule 3). Never a stored column. */
   readonly onHand: number;
-  readonly multiBuy: { readonly qty: number; readonly priceUsdCents: number } | null;
+  readonly multiBuy: {
+    readonly id: string;
+    readonly qty: number;
+    readonly priceUsdCents: number;
+  } | null;
+  /** Cached weighted average cost (USD cents), or null before any costed stock. */
+  readonly avgCostUsdCents: number | null;
+  readonly reorderLevel: number | null;
 }
 
 interface Row {
@@ -32,7 +39,10 @@ interface Row {
   review_note: string | null;
   is_active: number;
   on_hand: number;
+  rule_id: string | null;
   buy_qty: number | null;
+  avg_cost_usd_cents: number | null;
+  reorder_level: number | null;
   bundle_price_usd_cents: number | null;
 }
 
@@ -40,7 +50,7 @@ const QUERY = `
   select p.id, p.name, p.variant, c.key as category_key, c.name as category_name,
          p.sell_price_usd_cents, p.list_cost_zar_cents, p.pack_size, p.needs_review, p.review_note, p.is_active,
          coalesce((select sum(m.qty) from stock_movements m where m.product_id = p.id and m.deleted_at is null), 0) as on_hand,
-         r.buy_qty, r.bundle_price_usd_cents
+         r.id as rule_id, r.buy_qty, r.bundle_price_usd_cents, p.avg_cost_usd_cents, p.reorder_level
   from products p
   left join categories c on c.id = p.category_id
   left join price_rules r on r.product_id = p.id and r.is_active = 1 and r.deleted_at is null
@@ -71,9 +81,11 @@ export function useProducts() {
           isActive: r.is_active === 1,
           onHand: r.on_hand,
           multiBuy:
-            r.buy_qty !== null && r.bundle_price_usd_cents !== null
-              ? { qty: r.buy_qty, priceUsdCents: r.bundle_price_usd_cents }
+            r.rule_id !== null && r.buy_qty !== null && r.bundle_price_usd_cents !== null
+              ? { id: r.rule_id, qty: r.buy_qty, priceUsdCents: r.bundle_price_usd_cents }
               : null,
+          avgCostUsdCents: r.avg_cost_usd_cents,
+          reorderLevel: r.reorder_level,
         })),
       );
       setError(null);
