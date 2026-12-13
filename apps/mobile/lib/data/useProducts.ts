@@ -1,6 +1,10 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
+import { lowStockLevel } from "@sammys/core";
 import { useApp } from "../AppProvider";
+
+/** Matches the `settings.low_stock_default` column default, for a shop with no settings row yet. */
+const DEFAULT_LOW_STOCK = 3;
 
 export interface ProductListItem {
   readonly id: string;
@@ -24,6 +28,8 @@ export interface ProductListItem {
   /** Cached weighted average cost (USD cents), or null before any costed stock. */
   readonly avgCostUsdCents: number | null;
   readonly reorderLevel: number | null;
+  /** The product's reorder level, or the shop default when it has none. */
+  readonly lowLevel: number;
 }
 
 interface Row {
@@ -44,13 +50,15 @@ interface Row {
   avg_cost_usd_cents: number | null;
   reorder_level: number | null;
   bundle_price_usd_cents: number | null;
+  low_default: number | null;
 }
 
 const QUERY = `
   select p.id, p.name, p.variant, c.key as category_key, c.name as category_name,
          p.sell_price_usd_cents, p.list_cost_zar_cents, p.pack_size, p.needs_review, p.review_note, p.is_active,
          coalesce((select sum(m.qty) from stock_movements m where m.product_id = p.id and m.deleted_at is null), 0) as on_hand,
-         r.id as rule_id, r.buy_qty, r.bundle_price_usd_cents, p.avg_cost_usd_cents, p.reorder_level
+         r.id as rule_id, r.buy_qty, r.bundle_price_usd_cents, p.avg_cost_usd_cents, p.reorder_level,
+         (select low_stock_default from settings where deleted_at is null limit 1) as low_default
   from products p
   left join categories c on c.id = p.category_id
   left join price_rules r on r.product_id = p.id and r.is_active = 1 and r.deleted_at is null
@@ -86,6 +94,7 @@ export function useProducts() {
               : null,
           avgCostUsdCents: r.avg_cost_usd_cents,
           reorderLevel: r.reorder_level,
+          lowLevel: lowStockLevel(r.reorder_level, r.low_default ?? DEFAULT_LOW_STOCK),
         })),
       );
       setError(null);

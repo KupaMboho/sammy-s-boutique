@@ -52,6 +52,15 @@ export async function adjustStock(
   return delta;
 }
 
+/** Stock on hand from the ledger (rule 4). */
+export async function productOnHand(db: Db, productId: string): Promise<number> {
+  const row = await db.first<{ n: number }>(
+    "select coalesce(sum(qty), 0) as n from stock_movements where product_id = $id and deleted_at is null",
+    { $id: productId },
+  );
+  return row?.n ?? 0;
+}
+
 export interface MovementHistoryItem {
   readonly id: string;
   readonly occurredAt: string;

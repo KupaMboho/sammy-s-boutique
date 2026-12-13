@@ -24,8 +24,12 @@ export async function shareReceiptPdf(data: ReceiptData): Promise<void> {
  * Opens WhatsApp with the text receipt, straight to the customer's chat when we
  * have their number. If WhatsApp isn't installed, falls back to the share sheet.
  */
-export async function sendReceiptText(data: ReceiptData, phone: string | null): Promise<void> {
-  const text = receiptText(data);
+export function sendReceiptText(data: ReceiptData, phone: string | null): Promise<void> {
+  return sendWhatsAppText(receiptText(data), phone);
+}
+
+/** Any text to WhatsApp (to a number if given), falling back to the share sheet. */
+export async function sendWhatsAppText(text: string, phone: string | null): Promise<void> {
   try {
     await Linking.openURL(whatsAppUrl(text, phone));
   } catch {
