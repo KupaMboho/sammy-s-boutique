@@ -145,3 +145,33 @@ voided`.
 
 **Consequences.** Every money column reconciles: Σ line totals = sale total; Σ payments = 0 after a full
 refund or void. The opening count is once per product; later corrections are Phase 2 adjustments.
+
+## ADR-014: How purchases enter the ledger
+
+**Context.** Phase 2 receives stock bought in ZAR and turns it into a USD cost per unit for the weighted
+average (ADR-011). Several small calls had to be made on the way.
+
+**Decision.**
+
+- **Landed cost per unit** = `round((goods + extra costs) × 10 000 / (units × zar_per_usd_e4))` USD cents,
+  in `packages/core/src/purchase.ts`. Every purchase stores the rate it used (rule 2), pre-filled from the
+  default rate and editable per purchase.
+- **Extra costs** (transport, bank fees) are split across lines by goods value with largest-remainder
+  rounding, and are **not capped** at a line's value: R60 transport on R30 of goods is real cost.
+  Discounts keep the capped allocator.
+- **Costs are entered per unit in ZAR.** Packs × pack size + loose units gives the quantity.
+- **Purchase movements are dated when she records them**, not the invoice date. The invoice date is kept
+  on the purchase. Back-dating movements would rewrite the average behind sales already made.
+- **The latest invoice updates the product's list cost and pack size** when they differ, so estimates for
+  products with no average yet follow the real price.
+- **Voiding a purchase** writes `purchase_void` movements that leave at the purchase's own landed cost,
+  so the average returns to what it would have been without it. Every other outbound movement leaves at
+  the current average.
+- **Restock suggestion:** a product is low when on hand ≤ its reorder level (or the shop default,
+  `settings.low_stock_default`, 3). Suggested packs = the smallest whole number of packs that lifts stock
+  above the level, at least one. It is a floor for Sammy to adjust, not a forecast.
+- **Adjustments** (recount, damaged, expired, used myself) need a reason and never edit stock directly.
+
+**Consequences.** Hand-checked acceptance case: 2 packs × 12 at R15 + R60 transport at 18.00 →
+R420 / 24 units / 18 = 97c per unit. A voided purchase after sales slightly shifts later costs, which is
+accepted for a one-person shop.

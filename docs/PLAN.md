@@ -1,6 +1,6 @@
 # Sammy's Boutique POS — Build Plan (for approval)
 
-Status: **approved 2026-12-13.** Phase 0 and Phase 1 complete (code; device acceptance timing pending). Decisions in §8 are answered; details in DECISIONS.md.
+Status: **approved 2026-12-13.** Phases 0–2 complete (code; device acceptance pending). Decisions in §8 are answered; details in DECISIONS.md.
 
 Changes made while building Phase 0: `products.list_cost_zar_cents` added (supplier list cost, pre-fills
 purchases and opening stock); receipt sequence moved from `settings` to the local `_device` table (it is
@@ -418,7 +418,10 @@ Cost snapshot sources: ADR-012. Discount/refund/void storage: ADR-013.
 15 s (timed on the target phone); airplane mode makes no difference; voiding restores stock; refund of
 1 of 3 lines restores 1 line's stock and records a negative payment.
 
-### Phase 2 — Stock & costs
+### Phase 2 — Stock & costs — built 2026-12-13
+
+Built as listed, plus purchase void and purchase history. Ledger rules for purchases, voids and the
+restock suggestion: ADR-014.
 
 - Suppliers; receive stock in ZAR with FX pre-fill/override, packs → units, extra costs allocated by
   value; landed USD unit cost; WAC recompute.

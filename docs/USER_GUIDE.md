@@ -86,6 +86,42 @@ always add up.
 **More → Receipt details** sets your business name, tagline, phone number and thank-you line. They
 appear on every receipt.
 
+## Exchange rate
+
+**More → Exchange rate** sets how many rand you pay for $1. New stock purchases start with this rate, and
+you can change it on any single purchase. Changing it never changes purchases you have already entered.
+Until you set it, the app uses R18.00 as a placeholder.
+
+## Receiving stock from your supplier
+
+**Stock → Receive stock**, then:
+
+1. Pick the supplier (add one under **More → Suppliers** first) and check the date and rate.
+2. Add each product: how many packs, how many in a pack, any loose pieces, and the cost of **one piece**
+   in rand. The last price you paid is filled in for you.
+3. Add transport and bank fees as **extra costs**. The app shares them across the products by value.
+4. Check the preview, which shows what each piece really cost you in dollars, then save.
+
+Stock goes up straight away, and the product's average cost updates. If you entered a purchase by
+mistake, open it under **Stock → Purchases** and void it with a reason.
+
+## Fixing a stock count
+
+Open a product from **Stock** and tap **Adjust stock**. Choose why: recount, damaged, expired or used
+yourself. A recount sets the number you actually have; the others take pieces out. Every change is
+kept in the product's history.
+
+## Running low and reordering
+
+Products at or below their reorder level show **Low** on the Stock screen. You can show only those with
+the **Low stock** filter. **Stock → Restock list** lists them with how many packs to order. Pick a
+supplier and send the list to them on WhatsApp.
+
+## Expenses
+
+**More → Expenses** records running costs such as transport, airtime and packaging. They come off your
+profit in the dashboard update. Deleting an expense hides it; it is not wiped.
+
 ## Works without internet
 
 Everything is saved on your phone first. You don't need data to sell. Online backup comes in a later
