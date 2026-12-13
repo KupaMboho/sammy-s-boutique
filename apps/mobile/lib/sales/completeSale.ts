@@ -1,9 +1,12 @@
 import {
   type DiscountInput,
   type MultiBuyRule,
+  type SettledPayment,
   type TenderEntry,
+  AccountError,
   computeCart,
   formatReceiptNo,
+  planPartPayment,
   settleTenders,
 } from "@sammys/core";
 import type { Db } from "../db/port";
@@ -19,11 +22,22 @@ export interface SaleDraftLine {
   readonly lineDiscount: DiscountInput | null;
 }
 
+/** Pay now; lay-by (deposit, goods set aside); credit (goods now, pay later). */
+export type SaleType = "sale" | "layby" | "credit";
+
 export interface SaleDraft {
   readonly lines: readonly SaleDraftLine[];
+  /** Default "sale". Lay-by and credit need a customer (ADR-016). */
+  readonly kind?: SaleType;
+  /** Lay-by and credit: when Sammy expects the rest (Harare date). */
+  readonly dueDate?: string | null;
   readonly cartDiscount: DiscountInput | null;
   readonly customerId: string | null;
   readonly locationNote: string | null;
+  /**
+   * Pay now: what was handed over (cash may need change). Lay-by and credit: what
+   * was paid today, which may be nothing and may not exceed the total.
+   */
   readonly tenders: readonly TenderEntry[];
 }
 
@@ -63,9 +77,32 @@ export async function completeSale(
     })),
     draft.cartDiscount,
   );
-  const settlement = settleTenders(cart.totalCents, draft.tenders);
-  if (!settlement.ok)
-    throw new SaleError(`Payment does not match the total (${settlement.reason})`);
+  const kind: SaleType = draft.kind ?? "sale";
+  let payments: readonly SettledPayment[];
+  let changeCents = 0;
+  if (kind === "sale") {
+    const settlement = settleTenders(cart.totalCents, draft.tenders);
+    if (!settlement.ok)
+      throw new SaleError(`Payment does not match the total (${settlement.reason})`);
+    payments = settlement.payments;
+    changeCents = settlement.changeCents;
+  } else {
+    if (!draft.customerId) {
+      throw new SaleError(
+        kind === "layby" ? "Choose who the lay-by is for" : "Choose who owes this",
+      );
+    }
+    try {
+      payments = planPartPayment(cart.totalCents, draft.tenders).map((p) => ({
+        ...p,
+        tenderedCents: null,
+        changeCents: null,
+      }));
+    } catch (e) {
+      if (e instanceof AccountError) throw new SaleError(e.message);
+      throw e;
+    }
+  }
 
   const saleId = ctx.newId();
   let receiptNo = "";
@@ -88,13 +125,14 @@ export async function completeSale(
       sold_at: ctx.now,
       customer_id: draft.customerId,
       location_note: draft.locationNote?.trim() || null,
-      kind: "sale",
-      status: "completed",
+      kind,
+      // A lay-by stays open until it is handed over; credit goods leave now.
+      status: kind === "layby" ? "open" : "completed",
       subtotal_cents: cart.subtotalCents,
       line_discount_cents: cart.lineDiscountCents,
       cart_discount_cents: cart.cartDiscountCents,
       total_cents: cart.totalCents,
-      due_date: null,
+      due_date: kind === "sale" ? null : (draft.dueDate ?? null),
       void_reason: null,
     });
 
@@ -125,15 +163,16 @@ export async function completeSale(
         product_id: input.productId,
         occurred_at: ctx.now,
         qty: -priced.qty,
-        type: "sale",
-        unit_cost_usd_cents: cost.costCents,
+        // Lay-by goods are only set aside: available stock drops, on hand doesn't.
+        type: kind === "layby" ? "layby_reserve" : "sale",
+        unit_cost_usd_cents: kind === "layby" ? null : cost.costCents,
         ref_table: "sale_lines",
         ref_id: lineId,
         reason: null,
       });
     }
 
-    for (const payment of settlement.payments) {
+    for (const payment of payments) {
       await insertRow(db, ctx, "payments", {
         id: ctx.newId(),
         ...shared(ctx),
@@ -144,10 +183,10 @@ export async function completeSale(
         tendered_cents: payment.tenderedCents,
         change_cents: payment.changeCents,
         reference: payment.reference,
-        kind: "payment",
+        kind: kind === "layby" ? "deposit" : "payment",
       });
     }
   });
 
-  return { saleId, receiptNo, totalCents: cart.totalCents, changeCents: settlement.changeCents };
+  return { saleId, receiptNo, totalCents: cart.totalCents, changeCents };
 }

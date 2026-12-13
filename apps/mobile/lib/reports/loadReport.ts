@@ -14,6 +14,7 @@ import {
   utcWindow,
 } from "@sammys/core";
 import type { Db } from "../db/port";
+import { onHandSql } from "../stock/sql";
 
 /**
  * Loads the rows a report needs and hands them to `buildReport` in core, which
@@ -23,12 +24,21 @@ import type { Db } from "../db/port";
  * Sales refunded in the period are loaded too, even if sold earlier, so their
  * line costs are known.
  */
+/**
+ * When a sale counts (ADR-016): a lay-by on the day it was handed over or
+ * cancelled, everything else when it was sold.
+ */
+const COUNTS_AT = "(case when kind = 'layby' then coalesce(closed_at, sold_at) else sold_at end)";
+const COUNTS_AT_S =
+  "(case when s.kind = 'layby' then coalesce(s.closed_at, s.sold_at) else s.sold_at end)";
+
 export async function loadReport(db: Db, period: Period): Promise<Report> {
   const w = utcWindow(period);
   const p = { $from: w.fromIso, $to: w.toIso };
+  const countsAt = COUNTS_AT;
   const refundsInWindow = `select id from refunds where deleted_at is null and refunded_at >= $from and refunded_at < $to`;
   const salesInScope = `select id from sales where deleted_at is null and (
-      (sold_at >= $from and sold_at < $to)
+      (${countsAt} >= $from and ${countsAt} < $to)
       or id in (select sale_id from refunds where deleted_at is null and refunded_at >= $from and refunded_at < $to))`;
 
   const [sales, lines, payments, refunds, refundLines, expenses, movements] = await Promise.all([
@@ -40,8 +50,14 @@ export async function loadReport(db: Db, period: Period): Promise<Report> {
       total_cents: number;
       customer_id: string | null;
       customer_name: string | null;
+      kept: number;
     }>(
-      `select s.id, s.sold_at, s.kind, s.status, s.total_cents, s.customer_id, c.name as customer_name
+      `select s.id, ${COUNTS_AT_S} as sold_at, s.kind, s.status, s.total_cents, s.customer_id,
+              c.name as customer_name,
+              case when s.kind = 'layby' and s.status = 'cancelled'
+                then coalesce((select sum(x.amount_cents) from payments x
+                               where x.sale_id = s.id and x.deleted_at is null), 0)
+                else 0 end as kept
        from sales s left join customers c on c.id = s.customer_id
        where s.id in (${salesInScope})`,
       p,
@@ -115,6 +131,7 @@ export async function loadReport(db: Db, period: Period): Promise<Report> {
         totalCents: s.total_cents,
         customerId: s.customer_id,
         customerName: s.customer_name,
+        keptCents: s.kept,
       })),
       lines: lines.map((l) => ({
         id: l.id,
@@ -173,9 +190,8 @@ export async function loadStockProducts(db: Db): Promise<StockProduct[]> {
     last_sold_at: string | null;
   }>(
     `select p.id, p.name, p.variant, p.avg_cost_usd_cents as avg,
-            coalesce((select sum(m.qty) from stock_movements m
-                      where m.product_id = p.id and m.deleted_at is null), 0) as on_hand,
-            (select max(s.sold_at) from sale_lines l join sales s on s.id = l.sale_id
+            ${onHandSql("p.id")} as on_hand,
+            (select max(${COUNTS_AT_S}) from sale_lines l join sales s on s.id = l.sale_id
               where l.product_id = p.id and l.deleted_at is null and s.deleted_at is null
                 and s.status not in ('voided','cancelled','open')) as last_sold_at
      from products p where p.deleted_at is null`,
@@ -189,15 +205,19 @@ export async function loadStockProducts(db: Db): Promise<StockProduct[]> {
   }));
 }
 
-/** What customers still owe on credit sales and lay-bys (Phase 4 creates them). */
+/** What customers still owe on credit sales and open lay-bys. */
 export async function loadOutstanding(db: Db): Promise<OutstandingTotals> {
   const sales = await db.all<{
     id: string;
     kind: SaleKind;
     status: SaleStatus;
     total_cents: number;
+    refunded: number;
   }>(
-    `select id, kind, status, total_cents from sales
+    `select id, kind, status, total_cents,
+            coalesce((select sum(r.amount_cents) from refunds r
+                      where r.sale_id = sales.id and r.deleted_at is null), 0) as refunded
+     from sales
      where deleted_at is null and kind in ('credit','layby') and status not in ('voided','cancelled')`,
   );
   if (sales.length === 0) return { creditCents: 0, laybyCents: 0 };
@@ -206,7 +226,13 @@ export async function loadOutstanding(db: Db): Promise<OutstandingTotals> {
      where p.deleted_at is null and s.deleted_at is null and s.kind in ('credit','layby')`,
   );
   return outstandingBalances(
-    sales.map((s) => ({ id: s.id, kind: s.kind, status: s.status, totalCents: s.total_cents })),
+    sales.map((s) => ({
+      id: s.id,
+      kind: s.kind,
+      status: s.status,
+      totalCents: s.total_cents,
+      refundedCents: s.refunded,
+    })),
     payments.map((x) => ({ saleId: x.sale_id, amountCents: x.amount_cents })),
   );
 }

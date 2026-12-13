@@ -5,12 +5,13 @@ import {
   canVoid,
   cleanReason,
   planRefund,
+  refundPayout,
   voidReversals,
 } from "@sammys/core";
 import type { Db } from "../db/port";
 import { type WriteContext, insertRow, shared, updateRow } from "../db/writeLocal";
 import { SaleError } from "./completeSale";
-import { loadSale } from "./loadSale";
+import { loadSale, saleBalance } from "./loadSale";
 
 /**
  * Void: the sale should never have happened. Every unit goes back to stock (a
@@ -93,12 +94,18 @@ export async function refundSale(
   db: Db,
   ctx: WriteContext,
   input: RefundInput,
-): Promise<{ readonly refundId: string; readonly amountCents: number }> {
+): Promise<{
+  readonly refundId: string;
+  readonly amountCents: number;
+  /** Money handed back; less than amountCents when the return came off a balance owed. */
+  readonly paidOutCents: number;
+}> {
   const reason = cleanReason(input.reason);
   if (!reason) throw new SaleError("Say why the items came back");
 
   const refundId = ctx.newId();
   let amountCents = 0;
+  let paidOutCents = 0;
 
   await db.transaction(async () => {
     const sale = await loadSale(db, input.saleId);
@@ -152,14 +159,18 @@ export async function refundSale(
       }
     }
 
-    if (plan.amountCents > 0) {
+    // A return first comes off what the customer still owes (credit sales);
+    // only the rest is handed back as money (ADR-016).
+    const payout = refundPayout(saleBalance(sale), plan.amountCents);
+    paidOutCents = payout;
+    if (payout > 0) {
       await insertRow(db, ctx, "payments", {
         id: ctx.newId(),
         ...shared(ctx),
         sale_id: input.saleId,
         paid_at: ctx.now,
         method: input.method,
-        amount_cents: -plan.amountCents,
+        amount_cents: -payout,
         tendered_cents: null,
         change_cents: null,
         reference: `Refund: ${reason}`,
@@ -170,5 +181,5 @@ export async function refundSale(
     await updateRow(db, ctx, "sales", input.saleId, { status: plan.statusAfter });
   });
 
-  return { refundId, amountCents };
+  return { refundId, amountCents, paidOutCents };
 }

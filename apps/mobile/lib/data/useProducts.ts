@@ -2,6 +2,7 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { lowStockLevel } from "@sammys/core";
 import { useApp } from "../AppProvider";
+import { onHandSql, reservedSql } from "../stock/sql";
 
 /** Matches the `settings.low_stock_default` column default, for a shop with no settings row yet. */
 const DEFAULT_LOW_STOCK = 3;
@@ -20,6 +21,8 @@ export interface ProductListItem {
   readonly isActive: boolean;
   /** Sum of stock_movements (rule 3). Never a stored column. */
   readonly onHand: number;
+  /** Units set aside on open lay-bys (ADR-016). Available = onHand − reserved. */
+  readonly reserved: number;
   readonly multiBuy: {
     readonly id: string;
     readonly qty: number;
@@ -45,6 +48,7 @@ interface Row {
   review_note: string | null;
   is_active: number;
   on_hand: number;
+  reserved: number;
   rule_id: string | null;
   buy_qty: number | null;
   avg_cost_usd_cents: number | null;
@@ -56,7 +60,7 @@ interface Row {
 const QUERY = `
   select p.id, p.name, p.variant, c.key as category_key, c.name as category_name,
          p.sell_price_usd_cents, p.list_cost_zar_cents, p.pack_size, p.needs_review, p.review_note, p.is_active,
-         coalesce((select sum(m.qty) from stock_movements m where m.product_id = p.id and m.deleted_at is null), 0) as on_hand,
+         ${onHandSql("p.id")} as on_hand, ${reservedSql("p.id")} as reserved,
          r.id as rule_id, r.buy_qty, r.bundle_price_usd_cents, p.avg_cost_usd_cents, p.reorder_level,
          (select low_stock_default from settings where deleted_at is null limit 1) as low_default
   from products p
@@ -88,6 +92,7 @@ export function useProducts() {
           reviewNote: r.review_note,
           isActive: r.is_active === 1,
           onHand: r.on_hand,
+          reserved: r.reserved,
           multiBuy:
             r.rule_id !== null && r.buy_qty !== null && r.bundle_price_usd_cents !== null
               ? { id: r.rule_id, qty: r.buy_qty, priceUsdCents: r.bundle_price_usd_cents }

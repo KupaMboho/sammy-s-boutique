@@ -259,4 +259,10 @@ export const MIGRATIONS: readonly string[] = [
   create index idx_refund_lines_sale_line on refund_lines (sale_line_id);
   create index idx_refunds_sale on refunds (sale_id);
   `,
+  // v3 (Phase 4): when a lay-by was handed over or cancelled. A lay-by counts as a
+  // sale on that day, not the day it was opened (ADR-016). Null for every other sale.
+  `
+  alter table sales add column closed_at text;
+  create index idx_sales_kind_status on sales (kind, status);
+  `,
 ];

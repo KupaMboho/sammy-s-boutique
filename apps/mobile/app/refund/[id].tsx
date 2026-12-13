@@ -5,6 +5,7 @@ import {
   formatUsd,
   mainPaymentMethod,
   planRefund,
+  refundPayout,
 } from "@sammys/core";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
@@ -20,6 +21,7 @@ import { Segmented } from "../../components/ui/Segmented";
 import { Text } from "../../components/ui/Text";
 import { TextField } from "../../components/ui/TextField";
 import { useApp } from "../../lib/AppProvider";
+import { saleBalance } from "../../lib/sales/loadSale";
 import { useSale } from "../../lib/sales/useSale";
 import { refundSale } from "../../lib/sales/voidAndRefund";
 
@@ -37,7 +39,7 @@ export default function RefundScreen() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (sale) setMethod(mainPaymentMethod(sale.payments.filter((p) => p.kind === "payment")));
+    if (sale) setMethod(mainPaymentMethod(sale.payments.filter((p) => p.kind !== "refund")));
   }, [sale]);
 
   if (!sale) {
@@ -63,6 +65,10 @@ export default function RefundScreen() {
       requests,
     ).amountCents;
   }
+
+  const owed = Math.max(0, saleBalance(sale));
+  const payout = refundPayout(owed, amount);
+  const offBalance = amount - payout;
 
   const submit = async () => {
     setSaving(true);
@@ -137,18 +143,28 @@ export default function RefundScreen() {
           trackColor={{ true: semantic.primary, false: semantic.borderStrong }}
         />
       </View>
-      <Text variant="label" tone="secondary">
-        MONEY GOES BACK AS
-      </Text>
-      <Segmented
-        label="Refund method"
-        value={method}
-        onChange={setMethod}
-        options={usedMethods.map((m) => ({ value: m, label: PAYMENT_METHOD_LABELS[m] }))}
-      />
+      {payout > 0 || owed === 0 ? (
+        <>
+          <Text variant="label" tone="secondary">
+            MONEY GOES BACK AS
+          </Text>
+          <Segmented
+            label="Refund method"
+            value={method}
+            onChange={setMethod}
+            options={usedMethods.map((m) => ({ value: m, label: PAYMENT_METHOD_LABELS[m] }))}
+          />
+        </>
+      ) : null}
 
-      <Card>
+      <Card style={styles.summary}>
         <MoneyRow label="Refund" value={formatUsd(amount)} strong />
+        {owed > 0 ? (
+          <>
+            <MoneyRow label="Taken off what they owe" value={formatUsd(offBalance)} />
+            <MoneyRow label="Money back" value={formatUsd(payout)} />
+          </>
+        ) : null}
       </Card>
       {error ? <Banner tone="danger" title={error} /> : null}
       <Button
@@ -162,6 +178,7 @@ export default function RefundScreen() {
 }
 
 const styles = StyleSheet.create({
+  summary: { gap: space.xs },
   line: { flexDirection: "row", alignItems: "center", gap: space.md },
   flex: { flex: 1 },
   switchRow: { flexDirection: "row", alignItems: "center", gap: space.md },

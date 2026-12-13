@@ -38,6 +38,10 @@ export interface SaleDetail {
   readonly receiptNo: string;
   readonly soldAt: string;
   readonly status: SaleStatus;
+  readonly kind: "sale" | "layby" | "credit";
+  readonly dueDate: string | null;
+  /** Lay-by handed over or cancelled. */
+  readonly closedAt: string | null;
   readonly customerId: string | null;
   readonly customerName: string | null;
   readonly customerPhone: string | null;
@@ -57,6 +61,9 @@ interface SaleRow {
   receipt_no: string;
   sold_at: string;
   status: SaleStatus;
+  kind: "sale" | "layby" | "credit";
+  due_date: string | null;
+  closed_at: string | null;
   customer_id: string | null;
   customer_name: string | null;
   customer_phone: string | null;
@@ -70,7 +77,7 @@ interface SaleRow {
 
 export async function loadSale(db: Db, saleId: string): Promise<SaleDetail | null> {
   const sale = await db.first<SaleRow>(
-    `select s.id, s.receipt_no, s.sold_at, s.status, s.customer_id, c.name as customer_name,
+    `select s.id, s.receipt_no, s.sold_at, s.status, s.kind, s.due_date, s.closed_at, s.customer_id, c.name as customer_name,
             c.phone as customer_phone, s.location_note, s.subtotal_cents, s.line_discount_cents,
             s.cart_discount_cents, s.total_cents, s.void_reason
      from sales s left join customers c on c.id = s.customer_id
@@ -133,6 +140,9 @@ export async function loadSale(db: Db, saleId: string): Promise<SaleDetail | nul
     receiptNo: sale.receipt_no,
     soldAt: sale.sold_at,
     status: sale.status,
+    kind: sale.kind,
+    dueDate: sale.due_date,
+    closedAt: sale.closed_at,
     customerId: sale.customer_id,
     customerName: sale.customer_name,
     customerPhone: sale.customer_phone,
@@ -172,6 +182,15 @@ export async function loadSale(db: Db, saleId: string): Promise<SaleDetail | nul
       restock: r.restock === 1,
     })),
   };
+}
+
+/** What the customer still owes on this sale: total − refunds − payments (ADR-016). */
+export function saleBalance(sale: Pick<SaleDetail, "totalCents" | "payments" | "refunds">): number {
+  return (
+    sale.totalCents -
+    sale.refunds.reduce((s, r) => s + r.amountCents, 0) -
+    sale.payments.reduce((s, p) => s + p.amountCents, 0)
+  );
 }
 
 export interface BusinessDetails {

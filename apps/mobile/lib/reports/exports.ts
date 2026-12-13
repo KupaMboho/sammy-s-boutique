@@ -25,6 +25,7 @@ import {
 import type { Db } from "../db/port";
 import { loadBusiness } from "../sales/loadSale";
 import { loadOutstanding, loadReport, loadStockProducts } from "./loadReport";
+import { onHandSql } from "../stock/sql";
 
 export const EXPORT_DATASETS = ["sales", "lines", "stock", "purchases", "expenses"] as const;
 export type ExportDataset = (typeof EXPORT_DATASETS)[number];
@@ -173,8 +174,7 @@ export async function exportCsv(db: Db, dataset: ExportDataset, period: Period):
     }>(
       `select p.name, p.variant, c.name as category, p.avg_cost_usd_cents as avg,
               p.sell_price_usd_cents as price, p.reorder_level, p.needs_review,
-              coalesce((select sum(m.qty) from stock_movements m
-                        where m.product_id = p.id and m.deleted_at is null), 0) as on_hand
+              ${onHandSql("p.id")} as on_hand
        from products p left join categories c on c.id = p.category_id
        where p.deleted_at is null
        order by coalesce(c.sort_order, 999), p.name collate nocase`,

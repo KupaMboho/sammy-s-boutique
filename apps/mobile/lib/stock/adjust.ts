@@ -10,6 +10,7 @@ import {
 import type { Db } from "../db/port";
 import { type WriteContext, insertRow, shared } from "../db/writeLocal";
 import { loadLedger } from "./costs";
+import { onHandSql, reservedSql } from "./sql";
 
 export class AdjustmentError extends Error {
   override name = "AdjustmentError";
@@ -54,10 +55,7 @@ export async function adjustStock(
 
 /** Stock on hand from the ledger (rule 4). */
 export async function productOnHand(db: Db, productId: string): Promise<number> {
-  const row = await db.first<{ n: number }>(
-    "select coalesce(sum(qty), 0) as n from stock_movements where product_id = $id and deleted_at is null",
-    { $id: productId },
-  );
+  const row = await db.first<{ n: number }>(`select ${onHandSql("$id")} as n`, { $id: productId });
   return row?.n ?? 0;
 }
 
@@ -108,7 +106,7 @@ export async function loadRestockCandidates(db: Db): Promise<RestockCandidate[]>
   }>(
     `select p.name, p.variant, p.reorder_level, p.pack_size, p.list_cost_zar_cents,
             (select low_stock_default from settings where deleted_at is null limit 1) as low_default,
-            coalesce((select sum(m.qty) from stock_movements m where m.product_id = p.id and m.deleted_at is null), 0) as on_hand
+            ${onHandSql("p.id")} - ${reservedSql("p.id")} as on_hand
      from products p where p.deleted_at is null and p.is_active = 1
      order by p.name collate nocase`,
   );

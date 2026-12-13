@@ -2,6 +2,7 @@ import { zarToUsdCents } from "@sammys/core";
 import type { Db } from "../db/port";
 import { type WriteContext, insertRow, shared } from "../db/writeLocal";
 import { refreshAverageCache } from "./costs";
+import { onHandSql } from "./sql";
 
 export interface OpeningRow {
   readonly productId: string;
@@ -26,7 +27,7 @@ export async function listOpeningRows(db: Db): Promise<OpeningRow[]> {
   }>(
     `select p.id, p.name, p.variant, p.list_cost_zar_cents,
             (select default_zar_per_usd_e4 from settings where deleted_at is null limit 1) as rate,
-            coalesce((select sum(m.qty) from stock_movements m where m.product_id = p.id and m.deleted_at is null), 0) as on_hand,
+            ${onHandSql("p.id")} as on_hand,
             exists (select 1 from stock_movements m where m.product_id = p.id and m.type = 'opening' and m.deleted_at is null) as counted
      from products p left join categories c on c.id = p.category_id
      where p.deleted_at is null and p.is_active = 1
