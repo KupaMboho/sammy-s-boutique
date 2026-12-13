@@ -50,7 +50,7 @@ export interface SeedProduct {
   readonly variant: string | null;
   /** null = price to confirm; the product cannot be sold until it is set. */
   readonly sellPriceUsdCents: Cents | null;
-  /** A multi-buy rule ("2 for $1.00"), or null. Both parts or neither. */
+  /** A multi-buy rule ("2 for $3.00"), or null. Both parts or neither. */
   readonly multiBuy: { readonly qty: number; readonly priceUsdCents: Cents } | null;
   /** Supplier list cost per unit in ZAR cents, or null when unknown. */
   readonly listCostZarCents: Cents | null;

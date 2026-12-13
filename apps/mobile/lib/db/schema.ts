@@ -248,4 +248,15 @@ export const MIGRATIONS: readonly string[] = [
     created_at text not null
   );
   `,
+
+  // v2 (Phase 1): where each sale line's cost snapshot came from. 'average' is the
+  // weighted average from the ledger; 'list_estimate' is the supplier list cost at
+  // the default rate (no counted or received stock yet); 'unknown' snapshots 0.
+  // Reports use it to say how much of the profit figure is an estimate.
+  `
+  alter table sale_lines add column cost_source text not null default 'average'
+    check (cost_source in ('average','list_estimate','unknown'));
+  create index idx_refund_lines_sale_line on refund_lines (sale_line_id);
+  create index idx_refunds_sale on refunds (sale_id);
+  `,
 ];

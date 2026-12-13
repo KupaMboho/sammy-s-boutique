@@ -5,6 +5,7 @@ import {
   allocateCents,
   applyBasisPoints,
   assertCents,
+  formatCents,
   formatUsd,
   formatZar,
   multiplyCents,
@@ -120,5 +121,16 @@ describe("parseAmountToCents", () => {
     for (const cents of [0, 1, 99, 100, 250, 123_456]) {
       expect(parseAmountToCents(formatUsd(cents).replace(/,/g, ""))).toBe(cents);
     }
+  });
+});
+
+describe("formatCents", () => {
+  it("formats for form fields and round-trips", () => {
+    expect(formatCents(250)).toBe("2.50");
+    expect(formatCents(5)).toBe("0.05");
+    expect(formatCents(123456)).toBe("1234.56");
+    expect(formatCents(-150)).toBe("-1.50");
+    for (const c of [0, 1, 99, 100, 101, 999_999])
+      expect(parseAmountToCents(formatCents(c))).toBe(c);
   });
 });

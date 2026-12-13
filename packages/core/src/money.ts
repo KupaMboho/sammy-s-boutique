@@ -144,6 +144,14 @@ export function formatZar(amount: Cents): string {
   return ZAR_FORMATTER.format(amount / 100);
 }
 
+/** "12.50" with no symbol or grouping: what a form field starts from. Round-trips with parseAmountToCents. */
+export function formatCents(amount: Cents): string {
+  assertCents(amount);
+  const sign = amount < 0 ? "-" : "";
+  const abs = Math.abs(amount);
+  return `${sign}${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, "0")}`;
+}
+
 /**
  * Parses typed input ("2", "2.5", "2,50", "$2.50", "R15", "US$ 3") into cents.
  * Currency symbols are ignored, so the caller decides which currency the result is.
