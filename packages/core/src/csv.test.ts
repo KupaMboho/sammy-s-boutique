@@ -245,7 +245,9 @@ describe("csvCell", () => {
   });
 
   it("guards every value of every row", () => {
-    const [row] = csvSafeRows([{ Customer: "=cmd|'/c calc'!A1", Phone: "0821234567", Owed: 25000 }]);
+    const [row] = csvSafeRows([
+      { Customer: "=cmd|'/c calc'!A1", Phone: "0821234567", Owed: 25000 },
+    ]);
     expect(row!.Customer).toBe("'=cmd|'/c calc'!A1");
     expect(row!.Phone).toBe("0821234567");
     expect(row!.Owed).toBe(25000);

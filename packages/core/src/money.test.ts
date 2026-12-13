@@ -5,9 +5,10 @@ import {
   allocateCents,
   applyBasisPoints,
   assertCents,
+  formatUsd,
   formatZar,
   multiplyCents,
-  parseZarToCents,
+  parseAmountToCents,
 } from "./money";
 
 describe("assertCents", () => {
@@ -71,7 +72,7 @@ describe("allocateCents", () => {
 });
 
 describe("multiplyCents", () => {
-  it("multiplies a hire price by quantity", () => {
+  it("multiplies a unit price by quantity", () => {
     expect(multiplyCents(25_000, 3)).toBe(75_000);
   });
 
@@ -79,44 +80,45 @@ describe("multiplyCents", () => {
     expect(multiplyCents(25_000, 0)).toBe(0);
   });
 
-  it("rejects a fractional quantity — gowns are whole items", () => {
+  it("rejects a fractional quantity — products are sold as whole units", () => {
     expect(() => multiplyCents(25_000, 1.5)).toThrow(MoneyError);
   });
 });
 
-describe("formatZar", () => {
-  it("formats in en-ZA with two decimals", () => {
-    // en-ZA uses a non-breaking space as the group separator; normalise before comparing.
-    expect(formatZar(25_000).replace(/ | /g, " ")).toBe("R 250,00");
+describe("formatUsd / formatZar", () => {
+  it("formats USD with a dollar sign and two decimals", () => {
+    expect(formatUsd(250)).toBe("$2.50");
+    expect(formatUsd(0)).toBe("$0.00");
+    expect(formatUsd(123_456)).toBe("$1,234.56");
+    expect(formatUsd(-150)).toBe("-$1.50");
   });
 
-  it("formats zero and negatives", () => {
-    expect(formatZar(0).replace(/ | /g, " ")).toBe("R 0,00");
-    expect(formatZar(-25_000)).toContain("250,00");
+  it("formats ZAR for supplier costs", () => {
+    expect(formatZar(1_500).replace(/\s|\u00a0/g, " ")).toBe("R 15,00");
   });
 });
 
-describe("parseZarToCents", () => {
-  it("parses plain, decimal, comma-decimal and prefixed input", () => {
-    expect(parseZarToCents("250")).toBe(25_000);
-    expect(parseZarToCents("250.50")).toBe(25_050);
-    expect(parseZarToCents("250,50")).toBe(25_050);
-    expect(parseZarToCents("R250.50")).toBe(25_050);
-  });
-
-  it("pads a single decimal place", () => {
-    expect(parseZarToCents("250.5")).toBe(25_050);
+describe("parseAmountToCents", () => {
+  it("accepts plain and symbol-prefixed amounts", () => {
+    expect(parseAmountToCents("2")).toBe(200);
+    expect(parseAmountToCents("2.5")).toBe(250);
+    expect(parseAmountToCents("2,50")).toBe(250);
+    expect(parseAmountToCents("$2.50")).toBe(250);
+    expect(parseAmountToCents("US$ 3")).toBe(300);
+    expect(parseAmountToCents("R15")).toBe(1_500);
+    expect(parseAmountToCents("-1.05")).toBe(-105);
   });
 
   it("rejects sub-cent precision and junk", () => {
-    expect(() => parseZarToCents("250.505")).toThrow(MoneyError);
-    expect(() => parseZarToCents("abc")).toThrow(MoneyError);
-    expect(() => parseZarToCents("")).toThrow(MoneyError);
+    expect(() => parseAmountToCents("2.505")).toThrow(MoneyError);
+    expect(() => parseAmountToCents("abc")).toThrow(MoneyError);
+    expect(() => parseAmountToCents("")).toThrow(MoneyError);
+    expect(() => parseAmountToCents("1.2.3")).toThrow(MoneyError);
   });
 
-  it("round-trips through formatZar", () => {
-    for (const cents of [0, 1, 99, 25_000, 123_456]) {
-      expect(parseZarToCents(formatZar(cents).replace(/[R  \s]/g, ""))).toBe(cents);
+  it("round-trips through formatUsd", () => {
+    for (const cents of [0, 1, 99, 100, 250, 123_456]) {
+      expect(parseAmountToCents(formatUsd(cents).replace(/,/g, ""))).toBe(cents);
     }
   });
 });

@@ -1,0 +1,24 @@
+name,brand_code,category,variant,sell_price_usd,multibuy_qty,multibuy_price_usd,supplier_cost_zar,pack_size,needs_review,review_note
+BG 30ml Cuticle Oil,BG,other,30ml,2.00,,,15.00,12,yes,Cost and pack size from handwritten list - confirm
+BG Primer,BG,prep_bonding,,2.00,,,15.00,24,yes,Cost and pack size from handwritten list - confirm
+BG Shiny Top,BG,gels,,4.00,,,22.00,12,yes,Cost and pack size from handwritten list - confirm
+BG Metallic Liner Gel,BG,gels,,3.00,,,20.00,24,yes,Cost and pack size from handwritten list - confirm
+BG UV Gel 15ml,BG,gels,15ml,2.00,,,10.00,12,yes,Cost and pack size from handwritten list - confirm
+BG Monomer 128ml,BG,acrylic,128ml,3.00,,,50.00,6,yes,Cost and pack size from handwritten list - confirm
+BG Superior Nail Gel,BG,gels,,3.00,,,25.00,12,yes,Cost and pack size from handwritten list - confirm
+BG 15ml White Bottle Gel,BG,gels,15ml,2.00,,,10.00,12,yes,Cost and pack size from handwritten list - confirm
+BG Rubber Colour Base,BG,gels,,4.00,,,22.00,12,yes,Cost and pack size from handwritten list - confirm
+BG Super Strong Nail Glue,BG,prep_bonding,,2.00,,,15.00,12,yes,Cost and pack size from handwritten list - confirm
+BG Acrylic Brush,BG,files_brushes,,2.00,2,1.00,6.00,12,yes,"Single $2.00 but 2 for $1.00 means two cost less than one - confirm the multi-buy price. Cost and pack size unconfirmed"
+BG Professional Strong File,BG,files_brushes,,,,,65.00,1,yes,Sell price to confirm. Cost unconfirmed
+BG Nail Deco,BG,nail_art,,1.00,,,10.00,12,yes,Cost and pack size from handwritten list - confirm
+BG-157 500pcs L French Soft Gel Tips,BG-157,tips,500pcs L,,,,75.00,1,yes,Sell price to confirm. Cost unconfirmed
+BG 157 500pcs L French Soft Gel Tips (2nd variant),BG-157,tips,500pcs L,,,,80.00,1,yes,Sell price to confirm. Cost unconfirmed
+BG 88 Colour Gel,BG,gels,,3.00,,,,,yes,Cost and pack size to confirm
+Glass Cup,,acrylic,,1.00,,,,,yes,Cost and pack size to confirm
+BG Nail Deco 2598-1,BG,nail_art,2598-1,,,,,,yes,"Sell price, cost and pack size to confirm"
+BG 409 Builder Gel,BG,gels,,3.00,,,35.00,6,yes,Cost and pack size from handwritten list - confirm
+BG Manicure Cuticle Tools,BG,tools,,2.00,,,20.00,1,yes,Cost from handwritten list - confirm
+BG Manicure Cuticle Tools 6471,BG,tools,6471,2.00,,,20.00,1,yes,Cost from handwritten list - confirm
+BG Stainless Steel Manicure Cuticle Tool,BG,tools,,2.00,,,15.00,1,yes,Cost from handwritten list - confirm
+Variable Speed Rotary Detail (nail drill),,tools,,,,,30.00,6,yes,"Sell price to confirm. Cost R30 and pack of 6 both marked 'to confirm'"

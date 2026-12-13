@@ -15,7 +15,7 @@
  * no framework imports, which is what packages/core is for.
  */
 
-import { type Cents, MoneyError, parseZarToCents } from "./money";
+import { type Cents, MoneyError, parseAmountToCents } from "./money";
 
 /** One parsed row: header name to the raw, untrimmed cell text. */
 export type CsvRow = Readonly<Record<string, string>>;
@@ -195,23 +195,23 @@ const ok = <T>(value: T): CellResult<T> => ({ ok: true, value });
 const fail = <T>(error: string): CellResult<T> => ({ ok: false, error });
 
 /**
- * Rands to cents, with the null rule that this whole feature depends on.
+ * An amount to cents, with the null rule that this whole feature depends on.
  *
  * An empty cell is NULL — "not overridden". A literal `0` or `0.00` is a real
  * price of zero. There is no third state, and nothing here coerces one into the
  * other. Anything unparseable is rejected outright rather than being read as
- * zero, which is the failure that would quietly price a gown at nothing.
+ * zero, which is the failure that would quietly price a product at nothing.
  */
 export function parseMoneyCell(raw: string): CellResult<Cents | null> {
   const trimmed = raw.trim();
   if (trimmed === "") return ok(null);
   try {
-    const cents = parseZarToCents(trimmed);
+    const cents = parseAmountToCents(trimmed);
     if (cents < 0) return fail(`"${trimmed}" is negative — prices cannot be below zero`);
     return ok(cents);
   } catch (error) {
     if (error instanceof MoneyError) {
-      return fail(`"${trimmed}" is not an amount in rands — write it as 800.00`);
+      return fail(`"${trimmed}" is not an amount — write it as 2.50`);
     }
     throw error;
   }

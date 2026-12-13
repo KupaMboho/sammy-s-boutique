@@ -11,14 +11,16 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
-    "typescript": "^5.7.2",
+    "typescript": "~6.0.3",
     "vitest": "^2.1.8"
-  }
+  },
+  "description": "Pure TypeScript domain logic for Sammy's Boutique: money, FX, pricing, stock, reports."
 }

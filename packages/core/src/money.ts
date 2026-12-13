@@ -1,9 +1,13 @@
 /**
  * Money is integer cents, always (CLAUDE.md rule 3). No float ever touches a currency
- * value; formatting happens only at the display edge, via `formatZar`.
+ * value; formatting happens only at the display edge, via `formatUsd` / `formatZar`.
  */
 
-/** A monetary amount in whole South African cents. Never a float, never a rand value. */
+/**
+ * A monetary amount in whole cents of one currency (USD cents for sales, ZAR cents for
+ * supplier costs). Never a float. Column names say which currency (`*_usd_cents`,
+ * `*_zar_cents`); the type does not, so keep them apart at the boundary.
+ */
 export type Cents = number;
 
 export class MoneyError extends Error {
@@ -62,8 +66,7 @@ export function multiplyCents(amount: Cents, quantity: number): Cents {
 /**
  * Applies a basis-point rate (1500 bp = 15%) to a cents amount.
  *
- * Rounds half away from zero, which is the convention South African retail invoices
- * use — `Math.round` alone rounds half toward +Infinity and would bias negative
+ * Rounds half away from zero, the usual retail invoice convention — `Math.round` alone rounds half toward +Infinity and would bias negative
  * amounts (refund and void lines) by one cent in the customer's disfavour.
  */
 export function applyBasisPoints(amount: Cents, basisPoints: number): Cents {
@@ -92,10 +95,18 @@ export function allocateCents(amount: Cents, parts: number): Cents[] {
   const base = Math.floor(magnitude / parts);
   const remainder = magnitude - base * parts;
 
-  return Array.from({ length: parts }, (_unused, index) =>
-    sign * (base + (index < remainder ? 1 : 0)),
+  return Array.from(
+    { length: parts },
+    (_unused, index) => sign * (base + (index < remainder ? 1 : 0)),
   );
 }
+
+const USD_FORMATTER = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
 
 const ZAR_FORMATTER = new Intl.NumberFormat("en-ZA", {
   style: "currency",
@@ -104,22 +115,33 @@ const ZAR_FORMATTER = new Intl.NumberFormat("en-ZA", {
   maximumFractionDigits: 2,
 });
 
-/** Display edge only. Never feed the result of this back into a calculation. */
+/** "$12.50". Display edge only. Never feed the result of this back into a calculation. */
+export function formatUsd(amount: Cents): string {
+  assertCents(amount);
+  return USD_FORMATTER.format(amount / 100);
+}
+
+/** "R 12,50". Display edge only (supplier costs). */
 export function formatZar(amount: Cents): string {
   assertCents(amount);
   return ZAR_FORMATTER.format(amount / 100);
 }
 
-/** Parses user input ("250", "250.50", "R250,50") into cents. Rejects sub-cent precision. */
-export function parseZarToCents(input: string): Cents {
-  const cleaned = input.replace(/[R\s ]/g, "").replace(",", ".");
+/**
+ * Parses typed input ("2", "2.5", "2,50", "$2.50", "R15", "US$ 3") into cents.
+ * Currency symbols are ignored, so the caller decides which currency the result is.
+ * Rejects sub-cent precision and anything that is not a plain amount.
+ */
+export function parseAmountToCents(input: string): Cents {
+  const cleaned = input.replace(/US\$|[$R\s\u00a0]/g, "").replace(",", ".");
   if (!/^-?\d+(\.\d{1,2})?$/.test(cleaned)) {
-    throw new MoneyError(`Cannot parse "${input}" as a ZAR amount`);
+    throw new MoneyError(`Cannot parse "${input}" as an amount`);
   }
   const [whole = "0", fraction = ""] = cleaned.split(".");
   const negative = whole.startsWith("-");
   const wholeCents = Math.abs(Number.parseInt(whole, 10)) * 100;
   const fractionCents = Number.parseInt(fraction.padEnd(2, "0"), 10);
   const total = wholeCents + fractionCents;
+  assertCents(total, "parsed amount");
   return negative ? -total : total;
 }

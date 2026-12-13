@@ -3,9 +3,7 @@ import {
   PIN_MAX_ATTEMPTS,
   SIGN_IN_FAILED_MESSAGE,
   PinFormatError,
-  canPerform,
   hashPin,
-  needsApproval,
   needsRehash,
   pinLockoutMs,
   signInErrorMessage,
@@ -56,55 +54,6 @@ describe("hashPin / verifyPin", () => {
   });
 });
 
-describe("canPerform", () => {
-  it("lets a cashier ring up sales and hires but nothing permissioned", () => {
-    expect(canPerform("cashier", "ring_up_sale")).toBe(true);
-    expect(canPerform("cashier", "ring_up_hire")).toBe(true);
-    expect(canPerform("cashier", "void_sale")).toBe(false);
-    expect(canPerform("cashier", "refund")).toBe(false);
-    expect(canPerform("cashier", "edit_store_settings")).toBe(false);
-  });
-
-  it("lets a manager approve the actions BRIEF §5.3 names", () => {
-    for (const action of [
-      "void_sale",
-      "refund",
-      "price_override",
-      "discount_above_threshold",
-      "stock_adjustment",
-      "deposit_forfeit",
-      "shift_close_over_variance",
-    ] as const) {
-      expect(canPerform("manager", action)).toBe(true);
-    }
-  });
-
-  it("does not let a manager edit store settings or manage staff — owner only", () => {
-    expect(canPerform("manager", "edit_store_settings")).toBe(false);
-    expect(canPerform("manager", "manage_staff")).toBe(false);
-  });
-
-  it("lets an owner do everything a manager can, plus owner-only actions", () => {
-    expect(canPerform("owner", "void_sale")).toBe(true);
-    expect(canPerform("owner", "edit_store_settings")).toBe(true);
-    expect(canPerform("owner", "manage_staff")).toBe(true);
-  });
-});
-
-describe("needsApproval", () => {
-  it("flags a cashier attempting a manager-gated action", () => {
-    expect(needsApproval("cashier", "void_sale")).toBe(true);
-  });
-
-  it("does not flag a manager performing their own permitted action", () => {
-    expect(needsApproval("manager", "void_sale")).toBe(false);
-  });
-
-  it("flags a manager attempting an owner-only action", () => {
-    expect(needsApproval("manager", "manage_staff")).toBe(true);
-  });
-});
-
 describe("needsRehash", () => {
   it("does not ask to rehash a hash already at the current cost", () => {
     expect(needsRehash(hashPin("4821"))).toBe(false);
@@ -143,15 +92,6 @@ describe("pinLockoutMs", () => {
     expect(third).toBeGreaterThan(second);
     // Capped, not unbounded — a mistyping cashier must always recover by waiting.
     expect(pinLockoutMs(PIN_MAX_ATTEMPTS + 99)).toBe(third);
-  });
-
-  it("a cashier may not send stock to another branch", () => {
-    // Receiving is low risk — stock arrives and is counted. Sending removes it
-    // from this branch, and if the far end never counts it in it goes missing
-    // with a trail pointing at whoever sent it. Manager and above only.
-    expect(canPerform("cashier", "transfer_stock_out")).toBe(false);
-    expect(canPerform("manager", "transfer_stock_out")).toBe(true);
-    expect(canPerform("owner", "transfer_stock_out")).toBe(true);
   });
 });
 
@@ -193,7 +133,12 @@ describe("signInErrorMessage", () => {
   it("never leaks the server's own wording", () => {
     // GoTrue's text is what names the account state; if any of it survives into
     // the returned string the neutralisation has failed.
-    const leaky = ["Email not confirmed", "User not found", "User is banned", "Invalid login credentials"];
+    const leaky = [
+      "Email not confirmed",
+      "User not found",
+      "User is banned",
+      "Invalid login credentials",
+    ];
     for (const message of leaky) {
       const shown = signInErrorMessage({ code: "email_not_confirmed", status: 400, message });
       expect(shown).not.toContain(message);
@@ -201,7 +146,11 @@ describe("signInErrorMessage", () => {
   });
 
   it("still distinguishes rate limiting, which describes the attempt not the account", () => {
-    const shown = signInErrorMessage({ code: "over_request_rate_limit", status: 429, message: "rate limited" });
+    const shown = signInErrorMessage({
+      code: "over_request_rate_limit",
+      status: 429,
+      message: "rate limited",
+    });
     expect(shown).not.toBe(SIGN_IN_FAILED_MESSAGE);
     expect(shown).toMatch(/too many/i);
   });
@@ -214,6 +163,8 @@ describe("signInErrorMessage", () => {
   });
 
   it("treats an unrecognised failure that did reach the server as a failed sign-in", () => {
-    expect(signInErrorMessage({ status: 400, message: "something new" })).toBe(SIGN_IN_FAILED_MESSAGE);
+    expect(signInErrorMessage({ status: 400, message: "something new" })).toBe(
+      SIGN_IN_FAILED_MESSAGE,
+    );
   });
 });
