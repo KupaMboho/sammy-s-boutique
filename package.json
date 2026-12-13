@@ -1,0 +1,36 @@
+{
+  "name": "sammys-boutique",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Offline-first point-of-sale and business performance app for Sammy's Boutique (mobile nail supplies)",
+  "packageManager": "pnpm@10.34.5",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "db:types": "supabase gen types typescript --linked --schema public > packages/db/src/generated/database.types.ts",
+    "db:push": "supabase db push",
+    "format": "prettier --write \"**/*.{ts,tsx,json,md,sql}\"",
+    "check:vercel": "node scripts/check-vercel-json.mjs"
+  },
+  "devDependencies": {
+    "@babel/core": "7.29.7",
+    "@eslint/js": "^9.17.0",
+    "@types/node": "^22.10.2",
+    "@types/react-test-renderer": "19.1.0",
+    "eslint": "^9.17.0",
+    "eslint-plugin-react-hooks": "^5.1.0",
+    "globals": "^15.14.0",
+    "prettier": "^3.4.2",
+    "react-test-renderer": "19.2.8",
+    "turbo": "^2.3.3",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.19.0"
+  }
+}

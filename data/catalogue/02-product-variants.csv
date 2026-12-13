@@ -1,0 +1,51 @@
+sku,category_name,product_name,garment_type,academic_level,size,type,fabric,colour,hood_style,trim,faculty_institution_short_name,faculty_name,is_made_to_order,is_stock_tracked,sale_price,hire_price,deposit,replacement_value,reorder_point,is_active
+GWN-DEG-POLY,Gowns,Degree Gown,gown,Degree,,,Polyester,Black,,none,,,FALSE,TRUE,800.00,,,,,TRUE
+GWN-DEG-CASH,Gowns,Degree Gown,gown,Degree,,,Cashmere,Black,,none,,,FALSE,TRUE,1300.00,,,,,TRUE
+GWN-DIP-POLY,Gowns,Diploma Gown,gown,Diploma,,,Polyester,Black,,none,,,FALSE,TRUE,700.00,,,,,TRUE
+GWN-DIP-CASH,Gowns,Diploma Gown,gown,Diploma,,,Cashmere,Black,,none,,,FALSE,TRUE,1200.00,,,,,TRUE
+GWN-DOC-POLY,Gowns,Doctoral Gown,gown,Doctoral,,,Polyester,,,none,,,FALSE,TRUE,,,,,,TRUE
+GWN-DOC-CASH,Gowns,Doctoral Gown,gown,Doctoral,,,Cashmere,,,none,,,FALSE,TRUE,,,,,,TRUE
+GWN-DOC-PIP-POLY,Gowns,Doctoral Gown,gown,Doctoral,,,Polyester,,,pipping,,,FALSE,TRUE,,,,,,TRUE
+GWN-DOC-PIP-CASH,Gowns,Doctoral Gown,gown,Doctoral,,,Cashmere,,,pipping,,,FALSE,TRUE,,,,,,TRUE
+GWN-DOC-LIN-POLY,Gowns,Doctoral Gown,gown,Doctoral,,,Polyester,,,lined,,,FALSE,TRUE,,,,,,TRUE
+GWN-DOC-LIN-CASH,Gowns,Doctoral Gown,gown,Doctoral,,,Cashmere,,,lined,,,FALSE,TRUE,,,,,,TRUE
+CAP-TAS-POLY,Caps,Cap with Tassel,cap,,,,Polyester,Black,,none,,,FALSE,TRUE,300.00,,,,,TRUE
+CAP-TAS-CASH,Caps,Cap with Tassel,cap,,,,Cashmere,Black,,none,,,FALSE,TRUE,350.00,,,,,TRUE
+CAP-TAM-DOC,Caps,Doctoral Tam,tam,Doctoral,,,,,,none,,,FALSE,TRUE,,,,,,TRUE
+CAP-BON-DOC,Caps,Doctoral Bonnet,bonnet,Doctoral,,,Velvet,,,none,,,FALSE,TRUE,,,,,,TRUE
+HOOD-DIP-POLY,Hoods,Diploma Hood,hood,Diploma,,,Polyester,,plain,none,,,FALSE,TRUE,,,,,,TRUE
+HOOD-DIP-CASH,Hoods,Diploma Hood,hood,Diploma,,,Cashmere,,plain,none,,,FALSE,TRUE,,,,,,TRUE
+HOOD-HDIP-POLY,Hoods,Higher Diploma Hood,hood,Higher Diploma,,,Polyester,,plain,none,,,FALSE,TRUE,,,,,,TRUE
+HOOD-HDIP-CASH,Hoods,Higher Diploma Hood,hood,Higher Diploma,,,Cashmere,,plain,none,,,FALSE,TRUE,,,,,,TRUE
+HOOD-DEG-PLAIN-POLY,Hoods,Degree Hood,hood,Degree,,,Polyester,,plain,none,,,FALSE,TRUE,,,,,,TRUE
+HOOD-DEG-PLAIN-CASH,Hoods,Degree Hood,hood,Degree,,,Cashmere,,plain,none,,,FALSE,TRUE,,,,,,TRUE
+HOOD-DEG-1C-POLY,Hoods,Degree Hood,hood,Degree,,,Polyester,,one_cord,none,,,FALSE,TRUE,,,,,,TRUE
+HOOD-DEG-1C-CASH,Hoods,Degree Hood,hood,Degree,,,Cashmere,,one_cord,none,,,FALSE,TRUE,,,,,,TRUE
+HOOD-DEG-2C-POLY,Hoods,Degree Hood,hood,Degree,,,Polyester,,two_cords,none,,,FALSE,TRUE,,,,,,TRUE
+HOOD-DEG-2C-CASH,Hoods,Degree Hood,hood,Degree,,,Cashmere,,two_cords,none,,,FALSE,TRUE,,,,,,TRUE
+HOOD-MAS-SIL-POLY,Hoods,Masters Hood,hood,Masters,,,Polyester,,plain,silver,,,FALSE,TRUE,,,,,,TRUE
+HOOD-MAS-SIL-CASH,Hoods,Masters Hood,hood,Masters,,,Cashmere,,plain,silver,,,FALSE,TRUE,,,,,,TRUE
+SASH-MAS,Sashes and Bibs,Masters Sash,sash,Masters,,,Polyester,,,none,,,FALSE,TRUE,700.00,,,,,TRUE
+BIB-UJ-ORANGE,Sashes and Bibs,Faculty Bib,bib,,,,Polyester,Orange,,none,,,FALSE,TRUE,500.00,,,,,TRUE
+BELT-ROSEBANK,Belts,Rosebank Belt,belt,,,,,,,none,,,FALSE,TRUE,450.00,,,,,TRUE
+BELT-MANCOSA-DIP,Belts,MANCOSA Belt,belt,Diploma,,,,,,none,,,FALSE,TRUE,300.00,,,,,TRUE
+BELT-MANCOSA-DEG,Belts,MANCOSA Belt,belt,Degree,,,,,,none,,,FALSE,TRUE,380.00,,,,,TRUE
+BELT-MANCOSA-HON,Belts,MANCOSA Belt,belt,Honours,,,,,,none,,,FALSE,TRUE,420.00,,,,,TRUE
+BELT-RICHFIELD,Belts,Richfield Belt,belt,,,,,,,none,,,FALSE,TRUE,420.00,,,,,TRUE
+BELT-DAMELIN-DIP,Belts,Damelin Belt,belt,Diploma,,,,,,none,,,FALSE,TRUE,300.00,,,,,TRUE
+BELT-DAMELIN-DEG,Belts,Damelin Belt,belt,Degree,,,,,,none,,,FALSE,TRUE,380.00,,,,,TRUE
+BELT-EKURHULENI,Belts,Ekurhuleni Belt,belt,,,,,,,none,,,FALSE,TRUE,300.00,,,,,TRUE
+BELT-CABINCREW,Belts,Cabin Crew Belt,belt,,,,,,,none,,,FALSE,TRUE,300.00,,,,,TRUE
+SET-GC-DIP,Sets,Gown and Cap Set,set,Diploma,,,,,,none,,,FALSE,TRUE,1000.00,,,,,TRUE
+SET-GC-DEG,Sets,Gown and Cap Set,set,Degree,,,,,,none,,,FALSE,TRUE,1100.00,,,,,TRUE
+GWN-PRE,Gowns,Pre-school Gown,gown,,,,,,,none,,,FALSE,TRUE,300.00,,,,,TRUE
+CAP-PRE,Caps,Pre-school Cap,cap,,,,,,,none,,,FALSE,TRUE,150.00,,,,,TRUE
+BELT-PRE,Belts,Pre-school Belt,belt,,,,,,,none,,,FALSE,TRUE,80.00,,,,,TRUE
+SET-PRE-FULL,Sets,Pre-school Full Set,set,,,,,,,none,,,FALSE,TRUE,500.00,,,,,TRUE
+ACC-TASSEL,Accessories,Tassel,tassel,,,,,,,none,,,FALSE,TRUE,70.00,,,,,TRUE
+HIRE-GWN,Hire,Hire Gown,gown,,,,,,,none,,,FALSE,TRUE,,250.00,250.00,,,TRUE
+HIRE-CAP,Hire,Hire Cap,cap,,,,,,,none,,,FALSE,TRUE,,250.00,250.00,,,TRUE
+HIRE-SASH,Hire,Hire Sash,sash,,,,,,,none,,,FALSE,TRUE,,250.00,250.00,,,TRUE
+HIRE-SET-GCS,Hire,Hire Gown Cap and Sash Set,set,,,,,,,none,,,FALSE,TRUE,,250.00,250.00,,,TRUE
+HIRE-CHURCH,Hire,Hire Church Gown,gown,,,,,,,none,,,FALSE,TRUE,,200.00,250.00,,,TRUE
+HIRE-SET-PRE,Hire,Hire Pre-school Set,set,,,,,,,none,,,FALSE,TRUE,,150.00,200.00,,,TRUE

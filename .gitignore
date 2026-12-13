@@ -1,0 +1,38 @@
+node_modules/
+dist/
+build/
+coverage/
+.turbo/
+*.tsbuildinfo
+
+# TanStack Router's route tree is generated from apps/admin/src/routes/** — and is
+# COMMITTED deliberately. It is gitignored in most templates, but `tsc --noEmit`
+# needs it and only `vite build` produces it, so a clean clone could not typecheck,
+# lint or build. Regenerate by running a dev server or build; commit the diff when
+# routes change.
+
+# Environment — never commit Supabase keys or device credentials
+.env
+.env.*
+!.env.example
+
+# Supabase local stack
+supabase/.branches/
+supabase/.temp/
+
+# Expo / native
+.expo/
+android/
+ios/
+*.apk
+*.aab
+*.keystore
+
+# Editor / OS
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Local Claude Code tooling state (machine-specific, not project config)
+.claude/

@@ -1,0 +1,284 @@
+import { describe, expect, it, vi } from "vitest";
+import { runSyncCycle } from "./engine";
+import type { LocalStore, PushOutcome, RemoteClient } from "./engine";
+import { createMutation } from "./outbox";
+import type { PullResult, QueuedMutation } from "./types";
+import type { WatermarkStore } from "./watermark";
+
+const NOW = "2026-03-10T10:00:00.000Z";
+
+/** In-memory fakes — the whole point of injecting adapters (BRIEF §5.1: testable without a device). */
+class FakeLocalStore implements LocalStore {
+  mutations = new Map<string, QueuedMutation>();
+  watermarks: WatermarkStore = {};
+  applied: { table: string; rows: readonly Record<string, unknown>[] }[] = [];
+
+  async getQueuedMutations() {
+    return [...this.mutations.values()];
+  }
+  async saveMutation(mutation: QueuedMutation) {
+    this.mutations.set(mutation.id, mutation);
+  }
+  async getWatermarks() {
+    return this.watermarks;
+  }
+  async saveWatermark(table: string, value: string) {
+    this.watermarks = { ...this.watermarks, [table]: value };
+  }
+  async applyPulledRows(table: string, rows: readonly Record<string, unknown>[]) {
+    this.applied.push({ table, rows });
+  }
+}
+
+class FakeRemoteClient implements RemoteClient {
+  online = true;
+  pushResults = new Map<string, PushOutcome>();
+  pullResults = new Map<string, PullResult>();
+  pushedMutationIds: string[] = [];
+
+  async isOnline() {
+    return this.online;
+  }
+  async push(mutation: QueuedMutation): Promise<PushOutcome> {
+    this.pushedMutationIds.push(mutation.id);
+    return this.pushResults.get(mutation.id) ?? { ok: true };
+  }
+  async pull(table: string): Promise<PullResult> {
+    return this.pullResults.get(table) ?? { table, rows: [], nextWatermark: null };
+  }
+}
+
+function queuedMutation(id: string, overrides: Partial<QueuedMutation> = {}): QueuedMutation {
+  return {
+    ...createMutation({ id, table: "transactions", op: "insert", rowId: `row-${id}`, payload: {}, now: NOW }),
+    status: "pending",
+    ...overrides,
+  };
+}
+
+describe("runSyncCycle — offline", () => {
+  it("reports offline and does not attempt to push or pull", async () => {
+    const local = new FakeLocalStore();
+    const remote = new FakeRemoteClient();
+    remote.online = false;
+    local.mutations.set("m1", queuedMutation("m1"));
+
+    const status = await runSyncCycle(remote, local, { now: () => NOW });
+
+    expect(status.phase).toBe("offline");
+    expect(status.pendingCount).toBe(1);
+    expect(remote.pushedMutationIds).toHaveLength(0);
+  });
+});
+
+describe("runSyncCycle — push", () => {
+  it("pushes a due mutation and marks it synced", async () => {
+    const local = new FakeLocalStore();
+    const remote = new FakeRemoteClient();
+    local.mutations.set("m1", queuedMutation("m1"));
+
+    const status = await runSyncCycle(remote, local, { now: () => NOW, pullTables: [] });
+
+    expect(remote.pushedMutationIds).toEqual(["m1"]);
+    expect(local.mutations.get("m1")?.status).toBe("synced");
+    expect(status.phase).toBe("idle");
+    expect(status.pendingCount).toBe(0);
+  });
+
+  it("leaves a failed mutation pending with a scheduled retry, and reports the error", async () => {
+    const local = new FakeLocalStore();
+    const remote = new FakeRemoteClient();
+    local.mutations.set("m1", queuedMutation("m1"));
+    remote.pushResults.set("m1", { ok: false, error: "connection reset" });
+
+    const status = await runSyncCycle(remote, local, { now: () => NOW, pullTables: [], random: () => 0.5 });
+
+    const stored = local.mutations.get("m1");
+    expect(stored?.status).toBe("pending");
+    expect(stored?.attempts).toBe(1);
+    expect(stored?.nextRetryAt).not.toBeNull();
+    expect(status.pendingCount).toBe(1);
+    expect(status.lastError).toBe("connection reset");
+  });
+
+  it("reports failedCount once a mutation exhausts its retry budget", async () => {
+    const local = new FakeLocalStore();
+    const remote = new FakeRemoteClient();
+    local.mutations.set("m1", queuedMutation("m1", { attempts: 9 }));
+    remote.pushResults.set("m1", { ok: false, error: "400 malformed payload" });
+
+    const status = await runSyncCycle(remote, local, { now: () => NOW, pullTables: [], random: () => 0.5 });
+
+    expect(local.mutations.get("m1")?.status).toBe("failed");
+    expect(status.failedCount).toBe(1);
+    expect(status.pendingCount).toBe(0); // failed mutations don't count as still-pending
+  });
+
+  it("does not push a mutation whose retry backoff has not elapsed", async () => {
+    const local = new FakeLocalStore();
+    const remote = new FakeRemoteClient();
+    const future = new Date(Date.parse(NOW) + 60_000).toISOString();
+    local.mutations.set("m1", queuedMutation("m1", { nextRetryAt: future }));
+
+    await runSyncCycle(remote, local, { now: () => NOW, pullTables: [] });
+
+    expect(remote.pushedMutationIds).toHaveLength(0);
+  });
+
+  it("pushes multiple due mutations in order", async () => {
+    const local = new FakeLocalStore();
+    const remote = new FakeRemoteClient();
+    local.mutations.set("m1", queuedMutation("m1"));
+    local.mutations.set("m2", queuedMutation("m2"));
+
+    await runSyncCycle(remote, local, { now: () => NOW, pullTables: [] });
+
+    expect(remote.pushedMutationIds).toEqual(["m1", "m2"]);
+  });
+
+  it("does not re-push an already-synced mutation", async () => {
+    const local = new FakeLocalStore();
+    const remote = new FakeRemoteClient();
+    local.mutations.set("m1", queuedMutation("m1", { status: "synced" }));
+
+    await runSyncCycle(remote, local, { now: () => NOW, pullTables: [] });
+
+    expect(remote.pushedMutationIds).toHaveLength(0);
+  });
+
+  it("reclaims a mutation stranded in `syncing` by a crash or reload mid-push", async () => {
+    // Without reclaiming, this is a permanent zombie: selectDueMutations only
+    // ever picks `pending`, so it is never retried, while pendingCount still
+    // counts it — a pending total that never drains and never shows as failed.
+    const local = new FakeLocalStore();
+    const remote = new FakeRemoteClient();
+    local.mutations.set("m1", queuedMutation("m1", { status: "syncing" }));
+
+    const status = await runSyncCycle(remote, local, { now: () => NOW, pullTables: [] });
+
+    expect(remote.pushedMutationIds).toEqual(["m1"]);
+    expect(local.mutations.get("m1")?.status).toBe("synced");
+    expect(status.pendingCount).toBe(0);
+  });
+});
+
+describe("runSyncCycle — pull", () => {
+  it("applies pulled rows and advances the watermark", async () => {
+    const local = new FakeLocalStore();
+    const remote = new FakeRemoteClient();
+    remote.pullResults.set("stock_movements", {
+      table: "stock_movements",
+      rows: [{ id: "sm-1", recorded_at: "2026-03-10T09:00:00Z" }],
+      nextWatermark: null,
+    });
+
+    await runSyncCycle(remote, local, { now: () => NOW, pullTables: ["stock_movements"] });
+
+    expect(local.applied).toHaveLength(1);
+    expect(local.applied[0]?.table).toBe("stock_movements");
+    expect(local.watermarks.stock_movements).toBe("2026-03-10T09:00:00Z");
+  });
+
+  it("does not touch the watermark when a table has nothing new", async () => {
+    const local = new FakeLocalStore();
+    local.watermarks = { stock_movements: "2026-03-10T09:00:00Z" };
+    const remote = new FakeRemoteClient();
+
+    await runSyncCycle(remote, local, { now: () => NOW, pullTables: ["stock_movements"] });
+
+    expect(local.applied).toHaveLength(0);
+    expect(local.watermarks.stock_movements).toBe("2026-03-10T09:00:00Z");
+  });
+
+  it("passes each table's own watermark to pull, independently", async () => {
+    const local = new FakeLocalStore();
+    local.watermarks = { transactions: "2026-03-01T00:00:00Z" };
+    const remote = new FakeRemoteClient();
+    const pullSpy = vi.spyOn(remote, "pull");
+
+    await runSyncCycle(remote, local, { now: () => NOW, pullTables: ["transactions", "payments"] });
+
+    expect(pullSpy).toHaveBeenCalledWith("transactions", "2026-03-01T00:00:00Z");
+    expect(pullSpy).toHaveBeenCalledWith("payments", null);
+  });
+
+  it("continues pulling remaining tables after one table's pull throws", async () => {
+    const local = new FakeLocalStore();
+    const remote = new FakeRemoteClient();
+    vi.spyOn(remote, "pull").mockImplementation(async (table) => {
+      if (table === "transactions") throw new Error("boom");
+      return { table, rows: [{ id: "p-1", recorded_at: "2026-03-10T09:30:00Z" }], nextWatermark: null };
+    });
+
+    const status = await runSyncCycle(remote, local, {
+      now: () => NOW,
+      pullTables: ["transactions", "payments"],
+    });
+
+    expect(local.applied.some((a) => a.table === "payments")).toBe(true);
+    expect(status.lastError).toBe("boom");
+  });
+});
+
+describe("runSyncCycle — end to end", () => {
+  it("a full cycle reports idle with zero pending after a clean push+pull", async () => {
+    const local = new FakeLocalStore();
+    const remote = new FakeRemoteClient();
+    local.mutations.set("m1", queuedMutation("m1"));
+
+    const status = await runSyncCycle(remote, local, { now: () => NOW, pullTables: [] });
+
+    expect(status).toEqual({ phase: "idle", pendingCount: 0, failedCount: 0, lastSyncedAt: NOW, lastError: null });
+  });
+});
+
+describe("a connection that dies mid-cycle", () => {
+  /** Fails every pull, and counts how many it was asked for. */
+  class FailingRemote extends FakeRemoteClient {
+    attempted: string[] = [];
+    override async pull(table: string): Promise<PullResult> {
+      this.attempted.push(table);
+      throw new Error("Network request timed out");
+    }
+  }
+
+  it("stops after three consecutive failures instead of grinding through every table", async () => {
+    // Every request now carries a 30-second deadline, so a dead connection
+    // costs 30s per table. Across thirty tables that is a quarter of an hour
+    // with the cycle guard held — the tablet reads "Syncing" and never does.
+    const local = new FakeLocalStore();
+    const remote = new FailingRemote();
+
+    const result = await runSyncCycle(remote, local, {
+      pullTables: ["a", "b", "c", "d", "e", "f", "g", "h"],
+    });
+
+    expect(remote.attempted).toEqual(["a", "b", "c"]);
+    expect(result.phase).toBe("idle");
+    expect(result.lastError).toContain("Connection lost");
+  });
+
+  it("keeps going when failures are not consecutive", async () => {
+    // One bad table is not a bad connection, and must not stop the rest.
+    const local = new FakeLocalStore();
+    const remote = new FailingRemote();
+    let call = 0;
+    remote.pull = async (table: string): Promise<PullResult> => {
+      remote.attempted.push(table);
+      call += 1;
+      if (call % 2 === 1) throw new Error("transient");
+      return { table, rows: [], nextWatermark: null };
+    };
+
+    await runSyncCycle(remote, local, { pullTables: ["a", "b", "c", "d", "e", "f"] });
+    expect(remote.attempted).toEqual(["a", "b", "c", "d", "e", "f"]);
+  });
+
+  it("always settles, so the cycle guard is released", async () => {
+    // The reason this matters: SyncProvider holds runningRef until the promise
+    // settles. A cycle that never returns stops syncing for good.
+    const local = new FakeLocalStore();
+    const remote = new FailingRemote();
+    await expect(runSyncCycle(remote, local, { pullTables: ["a", "b", "c", "d"] })).resolves.toBeDefined();
+  });
+});

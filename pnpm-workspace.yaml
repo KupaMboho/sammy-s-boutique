@@ -1,0 +1,28 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# esbuild is Vitest's bundler; it needs its postinstall to fetch the platform binary.
+allowBuilds:
+  esbuild: true
+
+# react-native-css-interop (a nativewind dependency) peer-depends on
+# react-native-reanimated at a wide-open ">=3.6.2" — unpinned, that resolves to the
+# latest reanimated (4.x), which is built for a newer RN/Expo than SDK 52 supports
+# and pulls an incompatible @react-native/metro-config, breaking Metro bundling
+# entirely. Force the SDK-52-compatible version workspace-wide.
+overrides:
+  react-native-reanimated: ~3.16.1
+
+  # Was in package.json's `pnpm.overrides`, which pnpm 10 no longer reads — it
+  # had been silently doing nothing. Kept because @tanstack/router-plugin can
+  # otherwise pull zod 4 alongside the apps' zod 3.
+  zod: ^3.24.1
+
+  # Security advisories, all in build/dev tooling that never ships to the tablet
+  # or the browser (docs/SECURITY_REVIEW.md §3.3). Patch-level bumps within the
+  # same major, so the toolchain's own version ranges still hold.
+  tar: ^6.2.1
+  postcss: ^8.5.23
+  "@xmldom/xmldom": ^0.8.11
+  image-size: ^1.2.1

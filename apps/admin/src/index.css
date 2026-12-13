@@ -1,0 +1,61 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/**
+ * shadcn/ui's generated components read semantic Tailwind classes
+ * (bg-primary, text-muted-foreground, ...) backed by these CSS variables.
+ * Every value here is converted from packages/ui/src/tokens.ts's own hex
+ * values (converted to HSL, shadcn's expected format) — not a second,
+ * independent palette. tokens.ts stays the single source of truth; this is
+ * a translation layer, not a new decision. Source hex noted per line.
+ */
+@layer base {
+  :root {
+    --background: 200 23% 97%; /* neutral-50 #F7F9FA */
+    --foreground: 203 18% 9%; /* neutral-900 #12171A */
+
+    --card: 0 0% 100%; /* neutral-0 #FFFFFF */
+    --card-foreground: 203 18% 9%; /* neutral-900 */
+
+    --popover: 0 0% 100%; /* neutral-0 */
+    --popover-foreground: 203 18% 9%; /* neutral-900 */
+
+    --primary: 204 75% 28%; /* navy-500 #12547F */
+    --primary-foreground: 0 0% 100%; /* neutral-0 */
+
+    --secondary: 200 20% 94%; /* neutral-100 #EDF1F3 */
+    --secondary-foreground: 203 18% 9%; /* neutral-900 */
+
+    --muted: 200 20% 94%; /* neutral-100 */
+    --muted-foreground: 205 12% 47%; /* neutral-500 #697A86 */
+
+    --accent: 200 20% 94%; /* neutral-100 */
+    --accent-foreground: 203 18% 9%; /* neutral-900 */
+
+    --destructive: 3 71% 32%; /* danger.fg #8C1D18 */
+    --destructive-foreground: 0 0% 100%; /* neutral-0 */
+
+    --border: 202 19% 88%; /* neutral-200 #DCE3E7 */
+    --input: 202 19% 88%; /* neutral-200 */
+    --ring: 205 40% 49%; /* navy-400 #4A85AE — semantic.focusRing */
+
+    --radius: 0.75rem; /* 12px — packages/ui radius.lg, point 7's "12px+" ask */
+  }
+}
+
+body {
+  @apply bg-neutral-50 text-neutral-900 antialiased;
+}
+
+/* Call sheet printing (BRIEF §7.2) — hide the app chrome, keep only the table. */
+@media print {
+  nav,
+  .no-print {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+}
