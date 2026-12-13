@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   type ReceiptData,
   formatReceiptDate,
+  formatShortDate,
   receiptHtml,
   receiptText,
   toWhatsAppNumber,
@@ -51,6 +52,7 @@ const data: ReceiptData = {
 describe("receipt", () => {
   it("formats the date in Harare time (UTC+2)", () => {
     expect(formatReceiptDate("2026-12-13T12:05:00.000Z")).toBe("13 Dec 2026, 14:05");
+    expect(formatShortDate("2026-12-13T23:30:00.000Z")).toBe("14 Dec 2026");
   });
 
   it("writes a WhatsApp text receipt", () => {

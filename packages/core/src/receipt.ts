@@ -68,6 +68,16 @@ export function formatReceiptDate(iso: string): string {
   }).format(new Date(iso));
 }
 
+/** "13 Dec 2026" in Harare time. */
+export function formatShortDate(iso: string): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: RECEIPT_TIME_ZONE,
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(new Date(iso));
+}
+
 function lineDetail(line: ReceiptLine): string[] {
   const details = [`${line.qty} × ${formatUsd(line.unitPriceCents)}`];
   if (line.multibuyDiscountCents > 0)
