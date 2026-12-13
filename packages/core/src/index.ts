@@ -18,4 +18,5 @@ export * from "./period";
 export * from "./reports";
 export * from "./reportPdf";
 export * from "./exports";
+export * from "./accounts";
 export { SEED_PRODUCTS_CSV } from "../seed/products";

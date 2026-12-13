@@ -32,8 +32,30 @@ export interface LedgerMovement {
   readonly unitCostUsdCents: Cents | null;
 }
 
-export function stockOnHand(movements: readonly Pick<LedgerMovement, "qty">[]): number {
-  return movements.reduce((sum, m) => sum + m.qty, 0);
+/**
+ * Lay-by reservations (ADR-016): `layby_reserve` (−qty) sets goods aside for a
+ * customer and `layby_release` (+qty) gives them back to the shelf. They change
+ * what is *available*, never what is *on hand*: the goods are still in Sammy's bag.
+ */
+export const RESERVATION_TYPES: readonly MovementType[] = ["layby_reserve", "layby_release"];
+
+export function isReservation(type: MovementType): boolean {
+  return type === "layby_reserve" || type === "layby_release";
+}
+
+/** Units physically held: every movement except lay-by reservations. */
+export function stockOnHand(movements: readonly Pick<LedgerMovement, "qty" | "type">[]): number {
+  return movements.reduce((sum, m) => (isReservation(m.type) ? sum : sum + m.qty), 0);
+}
+
+/** Units set aside on open lay-bys. */
+export function stockReserved(movements: readonly Pick<LedgerMovement, "qty" | "type">[]): number {
+  return movements.reduce((sum, m) => (isReservation(m.type) ? sum - m.qty : sum), 0);
+}
+
+/** On hand less lay-by reservations: what can still be sold. */
+export function stockAvailable(movements: readonly Pick<LedgerMovement, "qty" | "type">[]): number {
+  return stockOnHand(movements) - stockReserved(movements);
 }
 
 /** Types whose own unit cost feeds the average. */
@@ -74,6 +96,8 @@ export function averageCost(movements: readonly LedgerMovement[]): Cents | null 
   let average: Cents | null = null;
 
   for (const m of ordered) {
+    // Reservations don't move stock in or out, so they never touch the average.
+    if (isReservation(m.type)) continue;
     if (m.qty > 0 && COSTED_INBOUND.has(m.type) && m.unitCostUsdCents !== null) {
       if (units <= 0) {
         units += m.qty;

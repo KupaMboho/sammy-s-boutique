@@ -12,6 +12,7 @@
  *   used, recount differences, at the cost recorded on the movement).
  */
 
+import { accountBalance } from "./accounts";
 import { type Cents, divideRounded } from "./money";
 import { type PaymentMethod } from "./payments";
 import { type Period, datesInPeriod, daysBetween, harareDate, inPeriod } from "./period";
@@ -22,12 +23,18 @@ export type SaleKind = "sale" | "layby" | "credit";
 
 export interface ReportSale {
   readonly id: string;
+  /**
+   * When the sale counts. A lay-by counts when it is handed over or cancelled
+   * (`closed_at`), not when it was opened (ADR-016); everything else when sold.
+   */
   readonly soldAt: string;
   readonly kind: SaleKind;
   readonly status: SaleStatus;
   readonly totalCents: Cents;
   readonly customerId: string | null;
   readonly customerName: string | null;
+  /** Cancelled lay-by: what Sammy kept of the deposit. Counts as income on `soldAt`. */
+  readonly keptCents?: Cents;
 }
 
 export interface ReportLine {
@@ -133,6 +140,9 @@ export interface Report {
   /** Total of the period's sales, before refunds. */
   readonly salesTotalCents: Cents;
   readonly refundsCents: Cents;
+  /** Deposits kept from cancelled lay-bys: income with no goods sold. */
+  readonly keptDepositsCents: Cents;
+  /** Sales total − refunds + kept deposits. */
   readonly revenueCents: Cents;
   /** Sales total ÷ number of sales; 0 with no sales. */
   readonly averageSaleCents: Cents;
@@ -281,7 +291,17 @@ export function buildReport(input: ReportInput, period: Period): Report {
     }
   }
 
-  const revenue = salesTotal - refunds;
+  let kept = 0;
+  for (const sale of input.sales) {
+    if (sale.status !== "cancelled" || !sale.keptCents || !inPeriod(sale.soldAt, period)) continue;
+    kept += sale.keptCents;
+    const day = days.get(harareDate(sale.soldAt));
+    if (day) day.revenue += sale.keptCents;
+    const customer = customerAcc(sale);
+    if (customer) customer.revenue += sale.keptCents;
+  }
+
+  const revenue = salesTotal - refunds + kept;
   const grossProfit = revenue - cogs;
 
   let expenses = 0;
@@ -350,6 +370,7 @@ export function buildReport(input: ReportInput, period: Period): Report {
     salesCount,
     salesTotalCents: salesTotal,
     refundsCents: refunds,
+    keptDepositsCents: kept,
     revenueCents: revenue,
     averageSaleCents: salesCount === 0 ? 0 : divideRounded(salesTotal, salesCount),
     cogsCents: cogs,
@@ -438,9 +459,14 @@ export interface OutstandingTotals {
   readonly laybyCents: Cents;
 }
 
-/** What customers still owe on credit sales and open lay-bys, as of now. */
+/**
+ * What customers still owe on credit sales and open lay-bys, as of now. Balance
+ * = total − refunds − payments (accounts.ts); an overpaid account counts as 0.
+ */
 export function outstandingBalances(
-  sales: readonly Pick<ReportSale, "id" | "kind" | "status" | "totalCents">[],
+  sales: readonly (Pick<ReportSale, "id" | "kind" | "status" | "totalCents"> & {
+    readonly refundedCents?: Cents;
+  })[],
   payments: readonly Pick<ReportPayment, "saleId" | "amountCents">[],
 ): OutstandingTotals {
   const paid = new Map<string, number>();
@@ -449,7 +475,14 @@ export function outstandingBalances(
   let layby = 0;
   for (const s of sales) {
     if (s.kind === "sale" || s.status === "voided" || s.status === "cancelled") continue;
-    const owed = Math.max(0, s.totalCents - (paid.get(s.id) ?? 0));
+    const owed = Math.max(
+      0,
+      accountBalance({
+        totalCents: s.totalCents,
+        refundedCents: s.refundedCents ?? 0,
+        paidCents: paid.get(s.id) ?? 0,
+      }),
+    );
     if (s.kind === "credit") credit += owed;
     else layby += owed;
   }

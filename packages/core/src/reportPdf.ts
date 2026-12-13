@@ -30,10 +30,15 @@ interface Row {
 }
 
 export function summaryRows(r: Report): Row[] {
+  const kept: Row[] =
+    r.keptDepositsCents > 0
+      ? [{ label: "Lay-by deposits kept", value: formatUsd(r.keptDepositsCents) }]
+      : [];
   return [
     { label: "Sales", value: String(r.salesCount) },
     { label: "Sales total", value: formatUsd(r.salesTotalCents) },
     { label: "Refunds", value: `−${formatUsd(r.refundsCents)}` },
+    ...kept,
     { label: "Revenue", value: formatUsd(r.revenueCents), strong: true },
     { label: "Average sale", value: formatUsd(r.averageSaleCents) },
     { label: "Cost of goods sold", value: `−${formatUsd(r.cogsCents)}` },
