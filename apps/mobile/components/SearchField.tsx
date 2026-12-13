@@ -4,17 +4,19 @@ import { fontSize, radius, semantic, space, tapTarget } from "@sammys/ui";
 export function SearchField({
   value,
   onChange,
+  placeholder = "Search products",
 }: {
   readonly value: string;
   readonly onChange: (text: string) => void;
+  readonly placeholder?: string;
 }) {
   return (
     <TextInput
       value={value}
       onChangeText={onChange}
-      placeholder="Search products"
+      placeholder={placeholder}
       placeholderTextColor={semantic.textSecondary}
-      accessibilityLabel="Search products"
+      accessibilityLabel={placeholder}
       autoCorrect={false}
       clearButtonMode="while-editing"
       style={styles.input}

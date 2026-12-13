@@ -56,6 +56,12 @@ export default function MoreScreen() {
           variant="secondary"
           onPress={() => router.push("/opening-stock")}
         />
+        <Button label="Customers" variant="secondary" onPress={() => router.push("/customers")} />
+        <Button
+          label="Lay-bys & credit"
+          variant="secondary"
+          onPress={() => router.push("/accounts")}
+        />
         <Button label="Suppliers" variant="secondary" onPress={() => router.push("/suppliers")} />
         <Button label="Expenses" variant="secondary" onPress={() => router.push("/expenses")} />
         <Button

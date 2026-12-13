@@ -64,6 +64,9 @@ export default function SalesScreen() {
                   {formatReceiptDate(item.soldAt)} · {item.itemCount}{" "}
                   {item.itemCount === 1 ? "item" : "items"}
                 </Text>
+                {item.kind !== "sale" ? (
+                  <Badge tone="info" label={item.kind === "layby" ? "Lay-by" : "Credit"} />
+                ) : null}
                 {tone ? <Badge tone={tone} label={SALE_STATUS_LABELS[item.status]} /> : null}
               </View>
               <View style={styles.amounts}>
@@ -75,7 +78,7 @@ export default function SalesScreen() {
                 </Text>
                 {item.netPaidCents !== item.totalCents && item.status !== "voided" ? (
                   <Text variant="caption" tone="secondary">
-                    net {formatUsd(item.netPaidCents)}
+                    {item.kind === "sale" ? "net" : "paid"} {formatUsd(item.netPaidCents)}
                   </Text>
                 ) : null}
               </View>

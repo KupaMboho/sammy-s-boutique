@@ -17,7 +17,8 @@ import { type ProductListItem, useProducts } from "../../lib/data/useProducts";
 type Filter = "all" | "low";
 
 function isLow(p: ProductListItem): boolean {
-  return p.isActive && isLowStock(p.onHand, p.lowLevel);
+  // Lay-by goods are promised, so "low" looks at what can still be sold.
+  return p.isActive && isLowStock(p.onHand - p.reserved, p.lowLevel);
 }
 
 /**
@@ -141,6 +142,11 @@ export default function StockScreen() {
                   <Text variant="caption" tone="secondary">
                     on hand
                   </Text>
+                  {item.reserved > 0 ? (
+                    <Text variant="caption" tone="secondary">
+                      {item.reserved} on lay-by
+                    </Text>
+                  ) : null}
                 </View>
               </View>
             </Card>
