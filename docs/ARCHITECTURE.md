@@ -1,0 +1,47 @@
+# Architecture
+
+For developers working on Sammy's Boutique POS. Decisions and their reasons: `DECISIONS.md`. Full
+plan and phases: `PLAN.md`.
+
+## Shape
+
+```
+apps/mobile (Expo SDK 58, Expo Router)
+  screens ─► hooks (lib/data) ─► SQLite (expo-sqlite)  ◄─ source of truth on the device
+                  │                    └─ _outbox ─► packages/sync ─► Supabase (Phase 5)
+                  └─► packages/core  (pure TS: money, FX, catalogue, later pricing/stock/reports)
+apps/web    static install page on Vercel (no data, no sign-in)
+packages/ui design tokens + contrast checker
+```
+
+## Workspace
+
+| Path            | What                                                                                                                                                          | Tests                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `packages/core` | Domain logic, no framework imports. `money.ts`, `fx.ts`, `catalogue.ts` (categories, seed parser), `csv.ts`, `html.ts`, `auth.ts` (PIN). Seed CSV in `seed/`. | Vitest                                                       |
+| `packages/sync` | Outbox state machine, backoff, watermarks, sync cycle against injected adapters. Table registry + conflict rules in `types.ts`.                               | Vitest                                                       |
+| `packages/ui`   | Tokens (`tokens.ts`), WCAG contrast (`contrast.ts`).                                                                                                          | Vitest (AA for every text pair)                              |
+| `apps/mobile`   | The app. `app/` routes, `components/`, `lib/db` (schema, migrations, ids), `lib/lock` (PIN, biometrics, auto-lock), `lib/seed`, `lib/data`.                   | Vitest: migrations on real SQLite (`node:sqlite`), seed plan |
+| `apps/web`      | `public/index.html` copied to `dist/` for Vercel.                                                                                                             | —                                                            |
+
+## Start-up sequence (apps/mobile)
+
+1. `LockProvider` checks SecureStore for a PIN → `setup` or `locked`.
+2. `AppProvider` opens SQLite, runs pending migrations (`PRAGMA user_version`), ensures a `_device` row
+   (device id + receipt prefix P/T), imports the seed catalogue once.
+3. The router renders under a lock overlay; the overlay disappears on PIN/biometric success.
+
+## Data rules in code
+
+- Writes (from Phase 1): one helper commits the row and its `_outbox` entry in one SQLite transaction
+  (`writeLocal`, ported from EBC).
+- Stock = `sum(stock_movements.qty)`; see `lib/data/useProducts.ts`.
+- Seeded rows use UUIDv5 from natural keys (`lib/db/ids.ts`), everything else UUIDv7 with
+  `expo-crypto` randomness.
+
+## Build & release
+
+- `eas.json` profiles: `development` (dev client APK), `preview` (internal APK, what Sammy installs),
+  `production` (Play Store AAB). Needs `eas init` first (OPEN_QUESTIONS OQ9).
+- CI (`.github/workflows/ci.yml`): install, seed-drift check, typecheck, lint, test, Android bundle.
+- Vercel: `vercel.json` builds `apps/web` (no install step).

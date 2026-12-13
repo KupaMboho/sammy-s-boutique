@@ -2,7 +2,8 @@ node_modules
 dist
 build
 .expo
+.expo-export-check
 .turbo
 coverage
 pnpm-lock.yaml
-packages/db/src/generated
+packages/core/seed/products.ts

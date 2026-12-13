@@ -1,92 +1,78 @@
 # CLAUDE.md — Sammy's Boutique POS
 
-Standing rules for every session in this repo. Read `docs/BRIEF.md` for full context.
+Standing rules for every session in this repo. The approved plan is `docs/PLAN.md`; the "why" behind
+architectural calls is `docs/DECISIONS.md`.
 
 ## Project
 
-Offline-first point-of-sale and business performance app for Sammy's Boutique, a one-person mobile
-nail-supplies business (sells in USD, buys stock in ZAR). Android phone + tablet, receipts shared to
-WhatsApp as PDF/text. Built by Gladman Creative Designs.
-
-> **Transition note:** this repo was forked from the EBC Gowns POS as a baseline. The rules below
-> still describe EBC and are rewritten in Phase 0. Until then, the Sammy's Boutique brief wins wherever
-> they disagree (USD not ZAR, seed catalogue allowed with `needs_review`, one user, no branches, no hire).
+Offline-first point-of-sale and business performance app for **Sammy's Boutique**, a one-person mobile
+nail-supplies business in Zimbabwe. She sells in **USD** on the move (clients' homes, salons) and buys
+stock from a South African supplier in **ZAR**. Android phone + tablet (iOS-ready). Receipts are shared
+to WhatsApp as PDF or text. Built by Gladman Creative Designs. Forked from the EBC Gowns POS (ADR-002).
 
 ## Hard rules
 
-1. **No seeded, demo, mock, sample or placeholder data.** Not in migrations, not in components, not as
-   "example" rows. Every list gets a real empty state. Test fixtures live in test files only.
-2. **Never invent a business rule.** Unknown deposit amounts, fee policies, tax treatment or pricing go
-   into `docs/OPEN_QUESTIONS.md` and surface in the UI as an explicit unconfigured state. Do not ship a
-   plausible default silently.
-3. **Money is integer cents.** No floats on currency, ever. Format at the display edge only.
-4. **Stock is an append-only ledger.** Write rows to `stock_movements`. Never `UPDATE` a quantity column
-   directly from a client. Levels are derived.
-5. **Financial records are immutable.** Sales, payments, returns and cash movements are append-only.
-   Corrections are compensating events (void/refund rows), never edits or deletes.
-6. **RLS on every table, scoped by `store_id`.** No exceptions. There is a test that fails if a table
-   has RLS disabled — keep it passing.
-7. **Every transactional table carries `store_id`** even though there is one store today.
-8. **IDs are client-generatable UUIDs (v7).** Nothing the tablet needs immediately may depend on a
-   database sequence.
-9. **Offline is a first-class state**, not an error condition. Anything the tablet does must work with
-   the network off and reconcile on reconnect.
-10. **Receipt delivery never blocks a sale.** Commit locally first, generate the receipt PDF second,
-    offer print/share with retry. (v1 has no thermal printer — see domain notes below.)
+1. **Money is integer cents.** USD cents for sales, ZAR cents for supplier costs; column names say which
+   (`*_usd_cents`, `*_zar_cents`). No floats, ever. Format at the display edge only.
+2. **FX rates are integers:** `zar_per_usd_e4` = ZAR per 1 USD × 10 000. Convert only through
+   `packages/core/src/fx.ts`. Every purchase stores the rate it used.
+3. **Sale lines snapshot** unit price and unit cost (USD) at the time of sale. Historical profit never
+   changes when prices or costs change.
+4. **Stock is never edited.** It is the sum of `stock_movements`. Never add a quantity column.
+5. **Weighted average cost** in USD, derived from the ledger (ADR-011). `products.avg_cost_usd_cents` is a
+   cache, never the source of truth, and never trusted from sync.
+6. **Every synced row** has `id` (device UUIDv7), `created_at`, `updated_at`, `deleted_at`, `device_id`.
+7. **Nothing financial is hard-deleted.** Sales are voided or refunded with a reason; movements are
+   reversed by new movements. Soft-delete (`deleted_at`) everything else.
+8. **App lock:** PIN (bcrypt, SecureStore) + optional biometrics. Never store or log a raw PIN.
+9. **Offline is normal.** Every feature works with no network; sync is background catch-up. Never block a
+   sale on the network or on stock levels (ADR-007).
+10. **Never invent a business rule or number.** Unknown prices, costs, pack sizes, rates go in
+    `docs/OPEN_QUESTIONS.md` and show in the app as an explicit "to confirm" state. The seed catalogue is
+    the only seeded data, and it is flagged `needs_review` (ADR-006).
 
 ## Conventions
 
-- TypeScript strict. No `any` without a comment explaining why.
-- Domain logic lives in `packages/core` as pure functions with no framework imports, and is unit tested.
-  If it calculates money, it belongs there and it has tests.
-- Zod schemas at every boundary (form input, API response, sync payload).
-- Server-side validation of all totals in Postgres functions. Never trust a client total.
-- Conventional commits (`feat:`, `fix:`, `refactor:`, `chore:`, `docs:`, `test:`).
-- Design tokens in `packages/ui`. No raw hex values or magic spacing numbers in components.
-- Timezone `Africa/Johannesburg`; store `timestamptz` in UTC. Currency ZAR, locale `en-ZA`.
-- Record both `occurred_at` (device clock) and `recorded_at` (server clock) on every event.
+- TypeScript strict (TS 6). No `any` without a comment explaining why (lint enforces).
+- Domain logic lives in `packages/core` as pure functions with tests. If it calculates money, stock, FX
+  or a report number, it belongs there and it has tests.
+- Zod at boundaries (forms, sync payloads, CSV) as they are built.
+- Design tokens from `@sammys/ui`. No raw hex or magic spacing in components. Every new text/background
+  pairing gets a row in `packages/ui/src/tokens.test.ts` (WCAG AA). Tap targets ≥ 48px.
+- Styling is React Native `StyleSheet` + tokens (no NativeWind, ADR-003).
+- Local schema changes: append a new entry to `MIGRATIONS` in `apps/mobile/lib/db/schema.ts`. Never edit
+  a shipped one.
+- Timezone `Africa/Harare`; store UTC ISO-8601 text.
+- Conventional commits (`feat:`, `fix:`, `chore:`, `docs:`, `test:`). Small commits.
+- Seed CSV edits: run `pnpm seed:gen` and commit the regenerated `products.ts`.
 
 ## Working style
 
-- **Plan before building.** For anything non-trivial, state the approach and wait for confirmation.
-- Small, reviewable commits. Each phase ends runnable and demoable.
-- **Justify every new dependency** in the commit message. Prefer the platform.
-- Update `docs/DECISIONS.md` when you make an architectural call (context → options → decision →
-  consequences).
-- **Push back.** If a request is wrong, expensive, or over-engineered for a one-store business, say so
-  before implementing it. Do not quietly build the wrong thing well.
-- Don't add features that aren't asked for. CRM, e-commerce, loyalty and serialised item tracking are
-  explicitly out of scope.
+- Plan before building anything non-trivial; wait for confirmation.
+- **Ask before adding any paid service or third-party dependency** not already in the stack.
+- Each phase ends with an installable build and a demo checklist (`docs/PLAN.md` §6).
+- Record architectural calls in `docs/DECISIONS.md` (context → decision → consequences).
+- Push back on anything over-engineered for a one-person business.
 
-## Domain notes that trip people up
+## Out of scope for v1 (design for, don't build)
 
-- **Gowns have no barcodes or serial numbers.** Inventory is quantity-per-variant. A customer hires
-  "1 × Bachelor Gown, Size L" and receives any gown from that bin. Never design serialised tracking,
-  scan-to-issue, or per-item history.
-- **Deposits are a liability, not revenue.** Model and report them separately from sales. Getting this
-  wrong corrupts every financial report in the system.
-- **Partial returns are normal.** A graduate returns the gown but keeps the cap another day. Hire lines
-  track `qty_out`, `qty_returned`, `qty_lost`, `qty_damaged` independently.
-- **Phone number is the primary lookup key** for returns. It's what a customer remembers, not a receipt
-  number.
-- Graduation season is bursty. The sell path is the hot path — optimise taps-to-complete above all else.
-- **Sync is hand-rolled (outbox + watermark pull), not PowerSync/ElectricSQL/WatermelonDB.** This works
-  specifically because nothing in this schema is ever mutated in place — see ADR-001 in
-  `docs/DECISIONS.md`. Don't introduce a sync framework without a new ADR superseding it.
-- **VAT is currently switched off** (EBC is not VAT-registered) but the field must stay configurable per
-  product, not hardcoded to zero — see `docs/OPEN_QUESTIONS.md`.
-- **No Bluetooth/ESC/POS thermal printing in v1** — deferred to a later version (ADR-009 supersedes
-  ADR-002). Receipts are a PDF generated on-device offline (`packages/core/src/receipt.ts`), printed via
-  the OS print dialog (`expo-print`) or shared via the OS share sheet (`expo-sharing`). Don't reintroduce
-  raw ESC/POS command handling without the client asking for it back.
+Receipt printer (no Bluetooth code in v1, ADR-010), barcode scanning (`products.barcode` is reserved),
+staff/roles, multiple shops, online store, EcoCash API, WhatsApp Business API.
 
-## Definition of done
+## Commands
 
-- [ ] TypeScript strict, no unexplained `any`
-- [ ] Core money/fee/stock logic unit tested, including partial returns, over-returns, 100% discounts
-      and cent-boundary rounding
-- [ ] RLS policy written and tested for any new table
-- [ ] Empty, loading and error states implemented
-- [ ] Offline behaviour tested for anything the tablet touches
-- [ ] `docs/DECISIONS.md` updated if an architectural decision was made
-- [ ] No seeded data
+```
+pnpm install            # Node ≥ 22.13 (CI uses 24), pnpm 10
+pnpm test               # all unit tests
+pnpm typecheck && pnpm lint
+pnpm --filter @sammys/mobile dev          # Expo dev client
+pnpm --filter @sammys/mobile bundle:check # Android bundle smoke test
+```
+
+## Definition of done (per change)
+
+- [ ] Strict TS, lint clean, tests green
+- [ ] Money/stock/FX/report logic in `packages/core` with tests, including rounding edge cases
+- [ ] Works offline; empty, loading and error states present
+- [ ] Contrast and tap-target rules respected
+- [ ] `docs/DECISIONS.md` updated if an architectural call was made

@@ -1,6 +1,10 @@
 # Sammy's Boutique POS — Build Plan (for approval)
 
-Status: **draft, awaiting approval. No feature code is written until this is approved.**
+Status: **approved 2026-12-13.** Phase 0 complete. Decisions in §8 are answered; details in DECISIONS.md.
+
+Changes made while building Phase 0: `products.list_cost_zar_cents` added (supplier list cost, pre-fills
+purchases and opening stock); receipt sequence moved from `settings` to the local `_device` table (it is
+per device, ADR-004); NativeWind dropped (ADR-003).
 Baseline: forked from the EBC Gowns POS (same stack, same author). This plan says what is kept, what is
 cut, and what is new.
 
@@ -33,29 +37,33 @@ cut, and what is new.
   ledger and are never the thing that syncs authoritatively (see §4).
 
 ### Kept from EBC (reused as-is or lightly adapted)
-| Area | Files | Change |
-|---|---|---|
-| Monorepo, Turbo, pnpm, ESLint, Prettier, strict TS, CI | root | rename done; drop RLS-guard job's EBC specifics |
-| Money | `packages/core/src/money.ts` | ZAR wording → generic `Cents`, add `formatUsd`/`formatZar` |
-| CSV, HTML escaping, receipt HTML, WhatsApp text | `core/csv.ts`, `html.ts`, `receipt.ts`, `whatsapp.ts` | restyle, USD |
-| Discount maths, cart totals, void, refund | `core/discount.ts`, `cart.ts`, `void.ts`, `refund.ts` | drop hire/deposit branches |
-| Stock ledger derivation | `core/stock.ts` | add types, reserve/release |
-| Sync engine + outbox + backoff + watermark | `packages/sync/*` | new table list; LWW for mutable rows (§4) |
-| Local DB + migrations via `PRAGMA user_version` | `apps/pos/lib/db/*` | new schema (§3) |
-| `writeLocal`, SyncProvider, status indicator | `apps/pos/lib/sync/*` | table list |
-| PIN unlock (bcryptjs) | `PinUnlockScreen`, `core/auth.ts` | single owner PIN + biometrics |
-| Design tokens | `packages/ui/tokens.ts` | new palette (§7) |
-| Receipt to PDF / share | `expo-print`, `expo-sharing` | — |
-| Printer transport interface | `apps/pos/lib/printing/transport.ts` | kept as an interface only, so a Bluetooth printer drops in later |
+
+| Area                                                   | Files                                                 | Change                                                           |
+| ------------------------------------------------------ | ----------------------------------------------------- | ---------------------------------------------------------------- |
+| Monorepo, Turbo, pnpm, ESLint, Prettier, strict TS, CI | root                                                  | rename done; drop RLS-guard job's EBC specifics                  |
+| Money                                                  | `packages/core/src/money.ts`                          | ZAR wording → generic `Cents`, add `formatUsd`/`formatZar`       |
+| CSV, HTML escaping, receipt HTML, WhatsApp text        | `core/csv.ts`, `html.ts`, `receipt.ts`, `whatsapp.ts` | restyle, USD                                                     |
+| Discount maths, cart totals, void, refund              | `core/discount.ts`, `cart.ts`, `void.ts`, `refund.ts` | drop hire/deposit branches                                       |
+| Stock ledger derivation                                | `core/stock.ts`                                       | add types, reserve/release                                       |
+| Sync engine + outbox + backoff + watermark             | `packages/sync/*`                                     | new table list; LWW for mutable rows (§4)                        |
+| Local DB + migrations via `PRAGMA user_version`        | `apps/pos/lib/db/*`                                   | new schema (§3)                                                  |
+| `writeLocal`, SyncProvider, status indicator           | `apps/pos/lib/sync/*`                                 | table list                                                       |
+| PIN unlock (bcryptjs)                                  | `PinUnlockScreen`, `core/auth.ts`                     | single owner PIN + biometrics                                    |
+| Design tokens                                          | `packages/ui/tokens.ts`                               | new palette (§7)                                                 |
+| Receipt to PDF / share                                 | `expo-print`, `expo-sharing`                          | —                                                                |
+| Printer transport interface                            | `apps/pos/lib/printing/transport.ts`                  | kept as an interface only, so a Bluetooth printer drops in later |
 
 ### Cut (EBC-only)
+
 Gown hire, deposits, institutions/regalia, faculties, branches/multi-store, stock transfers, orders,
 reservations, shifts with multiple cashiers, staff roles, ESC/POS + `react-native-bluetooth-classic`,
 the 40+ EBC Supabase migrations (replaced by a fresh baseline), `media/` EBC assets, `data/catalogue/`.
 
 ### `apps/admin` (web) and Vercel — **needs your decision**
+
 The brief is mobile-only, but you said you'll host on Vercel. In EBC, Vercel hosts the React admin
 portal. Options:
+
 1. **Install page only (recommended for v1):** a tiny static page on Vercel with the APK download link,
    install steps for Sammy, and the privacy note. Cheap, no new features.
 2. **Read-only web dashboard:** the Phase 3 reports in a browser on a laptop, reading Supabase. Reuses
@@ -101,6 +109,7 @@ sammys-boutique/
 ## 3. Schema
 
 ### Conventions (both databases)
+
 - Every table: `id uuid` (v7, device-generated), `created_at`, `updated_at`, `deleted_at` (soft delete),
   `device_id`. Server adds `owner_id uuid` (= auth user, RLS key) and `server_updated_at` (set by trigger,
   the pull watermark; the device clock is never trusted for sync ordering).
@@ -286,10 +295,11 @@ create table cash_ups (
 
 Lay-bys and credit reuse `sales` (`kind = 'layby' | 'credit'`, `status = 'open'`) + `payments`
 (`kind = 'deposit'`). The balance is `total − sum(payments)`, derived. A lay-by writes `layby_reserve`
-movements (negative to *available*, not on-hand; see §4). Completion writes the `sale` movements and a
+movements (negative to _available_, not on-hand; see §4). Completion writes the `sale` movements and a
 `layby_release`. Cancel writes `layby_release` and records the refund of deposits as a negative payment.
 
 ### SQLite (device)
+
 Same tables and columns, with these mechanical differences: `uuid/text/date/timestamptz → TEXT`,
 `bigint/integer/boolean → INTEGER`, no `owner_id`, no FKs enforced across sync boundaries (rows can
 arrive out of order), `generated` columns computed in core instead. Plus local-only tables:
@@ -299,6 +309,7 @@ _outbox      (kept from EBC: id, table, op, row_id, payload, attempts, next_retr
 _watermarks  (table text primary key, value text)
 _device      (device_id, receipt_prefix, pin_hash, biometrics_enabled, created_at)
 ```
+
 Migrations: `MIGRATIONS[]` array + `PRAGMA user_version` (EBC pattern). v1 = full schema above.
 
 ---
@@ -308,20 +319,20 @@ Migrations: `MIGRATIONS[]` array + `PRAGMA user_version` (EBC pattern). v1 = ful
 Kept: outbox push with exponential backoff, "failed after N retries" surfaced in the UI, watermark pull,
 atomic batch RPC for a sale. Changed because Sammy has **two devices** (EBC assumed one):
 
-| Data | Rule | Why safe |
-|---|---|---|
-| `stock_movements`, `payments`, `sale_lines`, `refunds`, `refund_lines`, `purchase_lines`, `cash_ups` | **Insert-only.** Push = `insert … on conflict (id) do nothing`. | Ids are device UUIDs, so both devices' rows simply union. Two devices selling the last unit offline both succeed; stock goes to −1 and shows a "negative stock, recount" badge. We never block a sale on stock she physically has in hand. |
-| `products`, `customers`, `suppliers`, `categories`, `price_rules`, `settings`, `expenses` | **Last-write-wins per row** on `updated_at` (device clock), applied by the server: `update … where excluded.updated_at > current.updated_at`. | One person, rarely editing the same product on two devices at once. Losing one of two simultaneous price edits is acceptable; it is logged to `_sync_conflicts` locally for visibility. |
-| `sales`, `purchases` (headers) | Insert, then **status transitions only** (`open → completed`, `completed → voided/refunded`). Server accepts a transition only if it is forward. | A void can't be undone by a stale device. |
-| Avg cost | **Not synced as truth.** Each device recomputes WAC from purchase + opening movements in `occurred_at` order (`core/wac.ts`). `avg_cost_usd_cents` is a cache. | Two devices receiving stock offline would otherwise overwrite each other's average. |
-| Receipt numbers | `<device prefix>-<seq>` (e.g. `P-0042` phone, `T-0007` tablet). | No server sequence needed offline. |
-| Deletes | Soft (`deleted_at`). Financial tables: never deleted; void/refund only. | Rule 7. |
+| Data                                                                                                 | Rule                                                                                                                                                           | Why safe                                                                                                                                                                                                                                   |
+| ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `stock_movements`, `payments`, `sale_lines`, `refunds`, `refund_lines`, `purchase_lines`, `cash_ups` | **Insert-only.** Push = `insert … on conflict (id) do nothing`.                                                                                                | Ids are device UUIDs, so both devices' rows simply union. Two devices selling the last unit offline both succeed; stock goes to −1 and shows a "negative stock, recount" badge. We never block a sale on stock she physically has in hand. |
+| `products`, `customers`, `suppliers`, `categories`, `price_rules`, `settings`, `expenses`            | **Last-write-wins per row** on `updated_at` (device clock), applied by the server: `update … where excluded.updated_at > current.updated_at`.                  | One person, rarely editing the same product on two devices at once. Losing one of two simultaneous price edits is acceptable; it is logged to `_sync_conflicts` locally for visibility.                                                    |
+| `sales`, `purchases` (headers)                                                                       | Insert, then **status transitions only** (`open → completed`, `completed → voided/refunded`). Server accepts a transition only if it is forward.               | A void can't be undone by a stale device.                                                                                                                                                                                                  |
+| Avg cost                                                                                             | **Not synced as truth.** Each device recomputes WAC from purchase + opening movements in `occurred_at` order (`core/wac.ts`). `avg_cost_usd_cents` is a cache. | Two devices receiving stock offline would otherwise overwrite each other's average.                                                                                                                                                        |
+| Receipt numbers                                                                                      | `<device prefix>-<seq>` (e.g. `P-0042` phone, `T-0007` tablet).                                                                                                | No server sequence needed offline.                                                                                                                                                                                                         |
+| Deletes                                                                                              | Soft (`deleted_at`). Financial tables: never deleted; void/refund only.                                                                                        | Rule 7.                                                                                                                                                                                                                                    |
 
 **Auth:** one Supabase user (Sammy). Each device signs in once (email + password or magic link), then the
 **PIN/biometric lock** guards the app locally; the Supabase session persists in SecureStore. Offline
 unlock never needs the network.
 
-**Backup:** sync *is* the backup. "Back up now" forces a sync cycle and shows the last successful time.
+**Backup:** sync _is_ the backup. "Back up now" forces a sync cycle and shows the last successful time.
 Reinstall → sign in → full pull rebuilds SQLite. Photos: uploaded to Storage from the outbox, cached
 locally.
 
@@ -363,6 +374,7 @@ Unlock (PIN / biometric)
        └─ Settings (business profile, receipt text, FX rate, PIN/biometrics, sync status,
                     Back up now, import products CSV, review unconfirmed costs)
 ```
+
 A persistent **"N products need cost review"** banner shows on Sell and Stock until all `needs_review`
 flags are cleared.
 
@@ -373,6 +385,7 @@ flags are cleared.
 Each phase ends with an installable APK (EAS `preview` profile) and a demo checklist.
 
 ### Phase 0 — Foundation
+
 - Rename `apps/pos → apps/mobile`; delete EBC-only code, migrations, media, data (§1 "Cut").
 - Rewrite `CLAUDE.md` rules for Sammy; new `docs/` set; ADRs carried over where still true.
 - New EAS project (Sammy-specific), app icon + **SB monogram SVG**, splash.
@@ -387,6 +400,7 @@ products appear with the review banner; products with no confirmed price show "p
 cannot be added to a cart; CI is green.
 
 ### Phase 1 — Sell (Sammy starts using it here)
+
 - Catalogue list/grid, search, category filter; phone single column, tablet split view.
 - Cart: steppers, line + cart discount, multi-buy rule applied automatically, optional customer,
   location note.
@@ -402,6 +416,7 @@ cannot be added to a cart; CI is green.
 1 of 3 lines restores 1 line's stock and records a negative payment.
 
 ### Phase 2 — Stock & costs
+
 - Suppliers; receive stock in ZAR with FX pre-fill/override, packs → units, extra costs allocated by
   value; landed USD unit cost; WAC recompute.
 - Stock adjustments with reasons; low-stock badges; restock list shared to WhatsApp.
@@ -414,6 +429,7 @@ landed cost; the product's average cost updates; the restock list lists every pr
 reorder level with suggested packs.
 
 ### Phase 3 — Performance dashboard
+
 - Period picker (today/week/month/custom); revenue, sales count, average sale, gross profit & margin,
   net profit after expenses; profit by product & category; best sellers (units/profit); slow movers
   (30/60/90 days, stock value tied up); payment mix; daily trend chart; top customers; outstanding
@@ -427,15 +443,17 @@ reorder level with suggested packs.
 WhatsApp; voided sales are excluded and refunds reduce revenue and COGS.
 
 ### Phase 4 — Customers, credit, lay-bys
+
 - Customers list/detail with history and derived balance.
 - Lay-by: deposit, part-payments, reserve/release stock, completion, cancel.
 - Credit sale; "who owes what" list; share balance message on WhatsApp.
 - **core tests:** lay-by and credit balances, overpayment guard, cancel with deposit refund.
 
-**Accept when:** a lay-by reduces *available* stock but not *on hand*; completing it turns it into a
+**Accept when:** a lay-by reduces _available_ stock but not _on hand_; completing it turns it into a
 sale with correct profit; the owed list matches the sum of open balances.
 
 ### Phase 5 — Supabase, sync, second device
+
 - Fresh Supabase project (Sammy's own), baseline migration (§3), RLS on all tables + CI guard.
 - Sign-in, sync worker, "Back up now", sync status, failed-mutation screen.
 - Photo upload to Storage.
@@ -445,6 +463,7 @@ sale with correct profit; the owed list matches the sum of open balances.
 stock (including a negative-stock badge if oversold); reinstall + sign in restores every sale.
 
 ### Phase 6 — Polish & release
+
 - Accessibility pass (contrast AA, 48px targets, screen-reader labels), low-end Android performance
   (cold start, 500-product list), empty/error states.
 - EAS release build (APK), install guide + `USER_GUIDE.md` for Sammy, Vercel install page (if chosen).
@@ -454,6 +473,7 @@ stock (including a negative-stock badge if oversold); reinstall + sign in restor
 ---
 
 ## 7. Branding tokens (Phase 0)
+
 Primary `#D6246E` · Primary soft `#F9D3E2` · Secondary `#5B2A86` · Ink `#141414` · Background `#FFFFFF`
 · Surface `#FAF6F8` · Danger `#C62828` · Success `#2E7D5B`. Radius 12. Min tap target 48 (64 for Pay /
 Complete). Contrast (computed by hand, to be enforced by a script in CI): white on `#D6246E` ≈ 6.5:1
@@ -461,26 +481,12 @@ and `#D6246E` on `#F9D3E2` ≈ 4.8:1, so both pass AA for normal text. Ink on Su
 
 ---
 
-## 8. Decisions I need from you
+## 8. Decisions (answered 2026-12-13)
 
-1. **Vercel:** install page only (recommended), read-only web dashboard, or nothing? (§1)
-2. **New dependencies** (the brief says ask first):
-   - `expo-local-authentication`: biometrics (Expo first-party, free). Needed for the PIN/biometric rule.
-   - `react-native-svg`: the SB logo and the trend chart (Expo first-party, free). I'd draw the charts
-     myself rather than add a chart library.
-   - `zod` in `packages/core`: already used by EBC admin, in the stack.
-   - *Removing* `react-native-bluetooth-classic` and `nativewind`? I recommend keeping NativeWind
-     (EBC's styling pattern) and removing Bluetooth until the printer phase.
-3. **Expo SDK:** EBC is on SDK 52 (late 2024). For a new app I recommend upgrading to the current SDK in
-   Phase 0 before writing screens, because upgrading later costs more. Alternatively stay on 52 for
-   zero-risk reuse.
-4. **Android package id** is permanent once on the Play Store. I set the placeholder
-   `com.sammysboutique.pos`. Do you want a Gladman-owned id instead (e.g. `com.gladmancreative.sammys`)?
-5. **Acrylic Brush "$1 for 2":** what is the price for a single brush ($0.50, or $1.00 each and 2 for $1)?
-6. **Oversell offline:** I plan to allow negative stock with a recount badge rather than block the sale.
-   OK?
-7. **EBC rule "no seeded data"** is replaced for this project by "seed catalogue allowed, flagged
-   `needs_review`, imported on first run only, never in migrations". OK?
-
-The items in the brief's "Things to confirm with Sammy" list go into `docs/OPEN_QUESTIONS.md` in Phase 0
-and show in the app as an explicit "to confirm" state, so they don't block the build.
+1. Vercel: static install page only → ADR-008.
+2. Dependencies: `expo-local-authentication`, `react-native-svg` approved; Bluetooth printing removed → ADR-010.
+3. Expo SDK: upgrade to current (58) → ADR-003.
+4. Android package id: `com.sammyboutique.pos` (OPEN_QUESTIONS OQ10 asks to confirm spelling).
+5. Acrylic Brush single price: $2.00 (OPEN_QUESTIONS OQ3: conflicts with "2 for $1.00").
+6. Offline oversell: allowed, negative stock + recount badge → ADR-007.
+7. Seed catalogue allowed, flagged `needs_review` → ADR-006.

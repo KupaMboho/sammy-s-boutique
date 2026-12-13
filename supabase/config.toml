@@ -2,7 +2,7 @@
 # https://supabase.com/docs/guides/local-development/cli/config
 # A string used to distinguish different Supabase projects on the same host. Defaults to the
 # working directory name when running `supabase init`.
-project_id = "ebc-gowns-pos"
+project_id = "sammys-boutique"
 
 [api]
 enabled = true
@@ -156,27 +156,12 @@ max_indexes = 5
 enabled = true
 # The base URL of your website. Used as an allow-list for redirects and for constructing URLs used
 # in emails.
-site_url = "https://ebc-gowns-pos-admin.vercel.app"
+site_url = "sammysboutique://"
 # The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
 # external_url = ""
-# A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-# 5173 is Vite's default port (apps/admin); 127.0.0.1 kept alongside localhost since browsers
-# treat them as different origins for this purpose.
-#
-# This list is what a password-reset link is allowed to land on. Login.tsx passes
-# `redirectTo: window.location.origin`, so an entry here is an origin that may be
-# handed a recovery token — keep it to origins this project controls, and never
-# widen it with a wildcard.
-#
-# The production portal is listed now that it is deployed (OQ7, HANDOVER §2).
-# Vercel preview deployments are deliberately absent: each has a generated
-# hostname that cannot be listed exactly, and a preview build is not somewhere a
-# real account's recovery link should be usable.
-additional_redirect_urls = [
-  "https://ebc-gowns-pos-admin.vercel.app",
-  "http://localhost:5173",
-  "http://127.0.0.1:5173",
-]
+# Exact URLs auth may redirect to. The app's own scheme only: there is no web portal
+# that signs in (the Vercel site is a static install page). Set for real in Phase 5.
+additional_redirect_urls = ["sammysboutique://"]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 jwt_expiry = 3600
 # JWT issuer URL. If not set, defaults to auth.external_url.
