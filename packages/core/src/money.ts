@@ -101,6 +101,23 @@ export function allocateCents(amount: Cents, parts: number): Cents[] {
   );
 }
 
+/**
+ * Integer division rounding half away from zero. Used by FX conversion, average cost and
+ * refund apportioning, so a negative amount rounds to exactly the negative of the
+ * matching positive one.
+ */
+export function divideRounded(numerator: number, denominator: number): number {
+  if (!Number.isSafeInteger(numerator)) {
+    throw new MoneyError(`conversion overflow: ${numerator} is beyond safe integer range`);
+  }
+  const sign = numerator < 0 ? -1 : 1;
+  const magnitude = Math.abs(numerator);
+  const quotient = Math.floor(magnitude / denominator);
+  const remainder = magnitude - quotient * denominator;
+  const rounded = remainder * 2 >= denominator ? quotient + 1 : quotient;
+  return sign * rounded === 0 ? 0 : sign * rounded;
+}
+
 const USD_FORMATTER = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",

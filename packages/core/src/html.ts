@@ -41,3 +41,13 @@ export function safeImageDataUri(value: string | null | undefined): string | nul
   if (typeof value !== "string" || value === "") return null;
   return DATA_URI.test(value) ? value : null;
 }
+
+/** Escapes text for HTML element content and quoted attribute values. */
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}

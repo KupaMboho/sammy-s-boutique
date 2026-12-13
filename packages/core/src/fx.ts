@@ -9,7 +9,7 @@
  * integer arithmetic.
  */
 
-import { type Cents, MoneyError, assertCents } from "./money";
+import { type Cents, MoneyError, assertCents, divideRounded } from "./money";
 
 /** ZAR per 1 USD, × 10 000. Always a positive integer. */
 export type RateE4 = number;
@@ -23,22 +23,6 @@ export function assertRate(rate: number): asserts rate is RateE4 {
   if (!Number.isSafeInteger(rate) || rate <= 0) {
     throw new MoneyError(`exchange rate must be a positive integer (× ${RATE_SCALE}), got ${rate}`);
   }
-}
-
-/**
- * Integer division rounding half away from zero. Both conversions use it, so a
- * refund (negative) converts to exactly the negative of the matching purchase.
- */
-function divideRounded(numerator: number, denominator: number): number {
-  if (!Number.isSafeInteger(numerator)) {
-    throw new MoneyError(`conversion overflow: ${numerator} is beyond safe integer range`);
-  }
-  const sign = numerator < 0 ? -1 : 1;
-  const magnitude = Math.abs(numerator);
-  const quotient = Math.floor(magnitude / denominator);
-  const remainder = magnitude - quotient * denominator;
-  const rounded = remainder * 2 >= denominator ? quotient + 1 : quotient;
-  return sign * rounded === 0 ? 0 : sign * rounded;
 }
 
 /** R15.00 at 18.00 → $0.83 (1500 × 10000 / 180000 = 83.33… → 83). */
