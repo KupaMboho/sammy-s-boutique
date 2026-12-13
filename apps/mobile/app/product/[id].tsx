@@ -211,6 +211,13 @@ export default function ProductScreen() {
       <Button label={saving ? "Saving…" : "Save"} size="large" disabled={saving} onPress={save} />
       {product ? (
         <Button
+          label="Adjust stock"
+          variant="secondary"
+          onPress={() => router.push(`/adjust/${product.id}`)}
+        />
+      ) : null}
+      {product ? (
+        <Button
           label={product.isActive ? "Stop selling this product" : "Sell this product again"}
           variant="ghost"
           onPress={async () => {
