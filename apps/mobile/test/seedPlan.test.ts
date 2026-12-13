@@ -59,7 +59,7 @@ describe("planSeedImport", () => {
          where p.name = 'BG Acrylic Brush'`,
       )
       .get();
-    expect(brush).toEqual({ price: 200, qty: 2, bundle: 100, category: "files_brushes" });
+    expect(brush).toEqual({ price: 200, qty: 2, bundle: 300, category: "files_brushes" });
 
     const unknownPack = db.prepare("select pack_size from products where name = 'Glass Cup'").get();
     expect(unknownPack).toEqual({ pack_size: 1 });

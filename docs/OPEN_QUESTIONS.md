@@ -10,9 +10,8 @@ replaced by a guess. Tick and date an item when it is answered.
       each in the app (Phase 1 product edit).
 - [ ] **OQ2 — Missing sell prices.** Professional Strong File, both BG-157 French tip packs, Nail Deco
       2598-1, Variable Speed Rotary drill. They can't be sold until priced.
-- [ ] **OQ3 — Acrylic Brush pricing.** Answered 2026-12-13: single brush **$2.00**, and the list says
-      **2 for $1.00**. As entered, two brushes cost less than one ($1.00 vs $2.00). Please confirm the
-      multi-buy price (perhaps 2 for $3.00?). Seeded as given and flagged.
+- [x] **OQ3 — Acrylic Brush pricing.** Answered 2026-12-13: single **$2.00**, **2 for $3.00**. The seed
+      importer now rejects any multi-buy that is not cheaper than buying singles.
 - [ ] **OQ4 — Exchange rate.** Placeholder 1 USD = R18.00. What rate does she use, and does she pay
       transport or duty on stock? (Extra costs are allocated to lines by value in Phase 2.)
 - [ ] **OQ5 — Other currencies at the till.** Does she ever accept Rand or ZiG? v1 assumes USD only.

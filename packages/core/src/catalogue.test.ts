@@ -39,7 +39,7 @@ describe("seed catalogue file", () => {
   it("carries the acrylic brush multi-buy rule", () => {
     const brush = parseSeedCatalogue(csv).products.find((p) => p.name === "BG Acrylic Brush");
     expect(brush?.sellPriceUsdCents).toBe(200);
-    expect(brush?.multiBuy).toEqual({ qty: 2, priceUsdCents: 100 });
+    expect(brush?.multiBuy).toEqual({ qty: 2, priceUsdCents: 300 });
     expect(brush?.listCostZarCents).toBe(600);
     expect(brush?.packSize).toBe(12);
   });
@@ -61,10 +61,12 @@ describe("parseSeedCatalogue", () => {
       "Good,BG,gels,,2.00,,,10,12,no,",
       ",BG,gels,,2.00,,,10,12,no,",
       "Zero pack,BG,gels,,2.00,,,10,0,no,",
+      "No saving,BG,gels,,2.00,2,4.00,10,12,no,",
     ].join("\n");
     const result = parseSeedCatalogue(csv);
     expect(result.products.map((p) => p.name)).toEqual(["Good"]);
-    expect(result.errors).toHaveLength(7);
+    expect(result.errors).toHaveLength(8);
+    expect(result.errors.some((e) => /less than 2 x the single price/.test(e))).toBe(true);
     expect(result.errors[0]).toMatch(/^Line 3, category/);
     expect(result.errors.some((e) => e.includes("appears twice"))).toBe(true);
   });

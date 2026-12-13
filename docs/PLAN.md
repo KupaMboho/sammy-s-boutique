@@ -167,7 +167,7 @@ create table products (
   review_note text
 );
 
-create table price_rules (               -- multi-buy: "2 for $1.00"
+create table price_rules (               -- multi-buy: "2 for $3.00"
   <shared>,
   product_id uuid not null references products,
   buy_qty integer not null check (buy_qty >= 2),
@@ -487,6 +487,6 @@ and `#D6246E` on `#F9D3E2` ≈ 4.8:1, so both pass AA for normal text. Ink on Su
 2. Dependencies: `expo-local-authentication`, `react-native-svg` approved; Bluetooth printing removed → ADR-010.
 3. Expo SDK: upgrade to current (58) → ADR-003.
 4. Android package id: `com.sammyboutique.pos` (OPEN_QUESTIONS OQ10 asks to confirm spelling).
-5. Acrylic Brush single price: $2.00 (OPEN_QUESTIONS OQ3: conflicts with "2 for $1.00").
+5. Acrylic Brush: $2.00 single, 2 for $3.00 (OQ3 answered 2026-12-13).
 6. Offline oversell: allowed, negative stock + recount badge → ADR-007.
 7. Seed catalogue allowed, flagged `needs_review` → ADR-006.

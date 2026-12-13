@@ -145,6 +145,15 @@ export function parseSeedCatalogue(text: string): SeedParseResult {
       );
     } else if (multiBuyQty !== null && multiBuyQty < 2) {
       rowErrors.push(`Line ${line}, multibuy_qty: must be 2 or more`);
+    } else if (
+      multiBuyQty !== null &&
+      multiBuyPrice !== null &&
+      sellPriceUsdCents !== null &&
+      multiBuyPrice >= multiBuyQty * sellPriceUsdCents
+    ) {
+      rowErrors.push(
+        `Line ${line}, multibuy_price_usd: must be less than ${multiBuyQty} x the single price`,
+      );
     }
 
     if (packSize !== null && packSize < 1)
