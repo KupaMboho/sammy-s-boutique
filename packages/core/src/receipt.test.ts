@@ -130,3 +130,33 @@ describe("WhatsApp", () => {
     expect(whatsAppUrl("Hi", "0771 234 567")).toBe("whatsapp://send?phone=263771234567&text=Hi");
   });
 });
+
+describe("lay-by and credit receipts", () => {
+  const layby: ReceiptData = {
+    ...data,
+    kind: "layby",
+    status: "open",
+    payments: [{ method: "cash", amountCents: 300, tenderedCents: null, changeCents: null }],
+    balanceCents: 600,
+    dueDate: "2026-12-31",
+  };
+
+  it("an open lay-by says the goods are held and what's left to pay", () => {
+    const text = receiptText(layby);
+    expect(text).toContain("LAY-BY: GOODS HELD UNTIL PAID");
+    expect(text).toContain("*Still to pay: $6.00*");
+    expect(text).toContain("Due by: 31 Dec 2026");
+    expect(receiptHtml(layby)).toContain("LAY-BY: GOODS HELD UNTIL PAID");
+  });
+
+  it("a paid-up credit sale says so and shows nothing to pay", () => {
+    const text = receiptText({ ...layby, kind: "credit", status: "completed", balanceCents: 0 });
+    expect(text).toContain("CREDIT SALE: PAID");
+    expect(text).toContain("*Still to pay: $0.00*");
+    expect(text).not.toContain("Due by");
+  });
+
+  it("an ordinary sale is unchanged", () => {
+    expect(receiptText(data)).not.toContain("Still to pay");
+  });
+});

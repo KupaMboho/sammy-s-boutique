@@ -53,6 +53,10 @@ export interface ReceiptData {
   readonly cartDiscountCents: Cents;
   readonly totalCents: Cents;
   readonly payments: readonly ReceiptPayment[];
+  /** Lay-by and credit receipts show what is still to pay (ADR-016). Default "sale". */
+  readonly kind?: "sale" | "layby" | "credit";
+  readonly balanceCents?: Cents;
+  readonly dueDate?: string | null;
 }
 
 /** "13 Dec 2026, 14:05" in Harare time. */
@@ -66,6 +70,16 @@ export function formatReceiptDate(iso: string): string {
     minute: "2-digit",
     hour12: false,
   }).format(new Date(iso));
+}
+
+/** "31 Dec 2026" from a stored due date (already a Harare calendar date). */
+function formatDueDate(date: string): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "UTC",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(new Date(`${date}T00:00:00Z`));
 }
 
 /** "13 Dec 2026" in Harare time. */
@@ -117,18 +131,29 @@ function summaryRows(data: ReceiptData): Summary[] {
       rows.push({ label, value: formatUsd(p.amountCents) });
     }
   }
+  if ((data.kind === "layby" || data.kind === "credit") && data.status !== "cancelled") {
+    const balance = Math.max(0, data.balanceCents ?? 0);
+    rows.push({ label: "Still to pay", value: formatUsd(balance), strong: true });
+    if (balance > 0 && data.dueDate)
+      rows.push({ label: "Due by", value: formatDueDate(data.dueDate) });
+  }
   return rows;
 }
 
-function statusNote(status: SaleStatus): string | null {
-  return status === "completed" ? null : SALE_STATUS_LABELS[status].toUpperCase();
+function statusNote(data: ReceiptData): string | null {
+  if (data.kind === "layby" && data.status === "open") return "LAY-BY: GOODS HELD UNTIL PAID";
+  if (data.kind === "layby" && data.status === "completed") return "LAY-BY: PAID AND COLLECTED";
+  if (data.kind === "credit" && data.status === "completed") {
+    return (data.balanceCents ?? 0) > 0 ? "CREDIT SALE" : "CREDIT SALE: PAID";
+  }
+  return data.status === "completed" ? null : SALE_STATUS_LABELS[data.status].toUpperCase();
 }
 
 export function receiptText(data: ReceiptData): string {
   const out: string[] = [`*${data.business.name}*`];
   if (data.business.tagline) out.push(data.business.tagline);
   out.push(`Receipt ${data.receiptNo} · ${formatReceiptDate(data.soldAt)}`);
-  const note = statusNote(data.status);
+  const note = statusNote(data);
   if (note) out.push(`*${note}*`);
   if (data.customerName) out.push(`For: ${data.customerName}`);
   out.push("");
@@ -147,7 +172,7 @@ export function receiptText(data: ReceiptData): string {
 
 export function receiptHtml(data: ReceiptData): string {
   const e = escapeHtml;
-  const note = statusNote(data.status);
+  const note = statusNote(data);
   const lines = data.lines
     .map(
       (line) => `

@@ -243,5 +243,8 @@ export function toReceiptData(sale: SaleDetail, business: BusinessDetails): Rece
       tenderedCents: p.tenderedCents,
       changeCents: p.changeCents,
     })),
+    kind: sale.kind,
+    balanceCents: saleBalance(sale),
+    dueDate: sale.dueDate,
   };
 }
