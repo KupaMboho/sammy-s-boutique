@@ -15,7 +15,7 @@ const NOW = "2026-03-10T10:00:00.000Z";
 function baseMutation() {
   return createMutation({
     id: "mut-1",
-    table: "transactions",
+    table: "sales",
     op: "insert",
     rowId: "txn-1",
     payload: { total_cents: 25_000 },

@@ -32,7 +32,11 @@ export function nextWatermarkFromRows(
   return max;
 }
 
-export function advanceWatermark(store: WatermarkStore, table: string, next: string | null): WatermarkStore {
+export function advanceWatermark(
+  store: WatermarkStore,
+  table: string,
+  next: string | null,
+): WatermarkStore {
   if (next === null) return store;
   return { ...store, [table]: next };
 }

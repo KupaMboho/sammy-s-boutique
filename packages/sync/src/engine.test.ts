@@ -50,7 +50,14 @@ class FakeRemoteClient implements RemoteClient {
 
 function queuedMutation(id: string, overrides: Partial<QueuedMutation> = {}): QueuedMutation {
   return {
-    ...createMutation({ id, table: "transactions", op: "insert", rowId: `row-${id}`, payload: {}, now: NOW }),
+    ...createMutation({
+      id,
+      table: "sales",
+      op: "insert",
+      rowId: `row-${id}`,
+      payload: {},
+      now: NOW,
+    }),
     status: "pending",
     ...overrides,
   };
@@ -91,7 +98,11 @@ describe("runSyncCycle — push", () => {
     local.mutations.set("m1", queuedMutation("m1"));
     remote.pushResults.set("m1", { ok: false, error: "connection reset" });
 
-    const status = await runSyncCycle(remote, local, { now: () => NOW, pullTables: [], random: () => 0.5 });
+    const status = await runSyncCycle(remote, local, {
+      now: () => NOW,
+      pullTables: [],
+      random: () => 0.5,
+    });
 
     const stored = local.mutations.get("m1");
     expect(stored?.status).toBe("pending");
@@ -107,7 +118,11 @@ describe("runSyncCycle — push", () => {
     local.mutations.set("m1", queuedMutation("m1", { attempts: 9 }));
     remote.pushResults.set("m1", { ok: false, error: "400 malformed payload" });
 
-    const status = await runSyncCycle(remote, local, { now: () => NOW, pullTables: [], random: () => 0.5 });
+    const status = await runSyncCycle(remote, local, {
+      now: () => NOW,
+      pullTables: [],
+      random: () => 0.5,
+    });
 
     expect(local.mutations.get("m1")?.status).toBe("failed");
     expect(status.failedCount).toBe(1);
@@ -192,13 +207,13 @@ describe("runSyncCycle — pull", () => {
 
   it("passes each table's own watermark to pull, independently", async () => {
     const local = new FakeLocalStore();
-    local.watermarks = { transactions: "2026-03-01T00:00:00Z" };
+    local.watermarks = { sales: "2026-03-01T00:00:00Z" };
     const remote = new FakeRemoteClient();
     const pullSpy = vi.spyOn(remote, "pull");
 
-    await runSyncCycle(remote, local, { now: () => NOW, pullTables: ["transactions", "payments"] });
+    await runSyncCycle(remote, local, { now: () => NOW, pullTables: ["sales", "payments"] });
 
-    expect(pullSpy).toHaveBeenCalledWith("transactions", "2026-03-01T00:00:00Z");
+    expect(pullSpy).toHaveBeenCalledWith("sales", "2026-03-01T00:00:00Z");
     expect(pullSpy).toHaveBeenCalledWith("payments", null);
   });
 
@@ -206,13 +221,17 @@ describe("runSyncCycle — pull", () => {
     const local = new FakeLocalStore();
     const remote = new FakeRemoteClient();
     vi.spyOn(remote, "pull").mockImplementation(async (table) => {
-      if (table === "transactions") throw new Error("boom");
-      return { table, rows: [{ id: "p-1", recorded_at: "2026-03-10T09:30:00Z" }], nextWatermark: null };
+      if (table === "sales") throw new Error("boom");
+      return {
+        table,
+        rows: [{ id: "p-1", recorded_at: "2026-03-10T09:30:00Z" }],
+        nextWatermark: null,
+      };
     });
 
     const status = await runSyncCycle(remote, local, {
       now: () => NOW,
-      pullTables: ["transactions", "payments"],
+      pullTables: ["sales", "payments"],
     });
 
     expect(local.applied.some((a) => a.table === "payments")).toBe(true);
@@ -228,7 +247,13 @@ describe("runSyncCycle — end to end", () => {
 
     const status = await runSyncCycle(remote, local, { now: () => NOW, pullTables: [] });
 
-    expect(status).toEqual({ phase: "idle", pendingCount: 0, failedCount: 0, lastSyncedAt: NOW, lastError: null });
+    expect(status).toEqual({
+      phase: "idle",
+      pendingCount: 0,
+      failedCount: 0,
+      lastSyncedAt: NOW,
+      lastError: null,
+    });
   });
 });
 
@@ -279,6 +304,8 @@ describe("a connection that dies mid-cycle", () => {
     // settles. A cycle that never returns stops syncing for good.
     const local = new FakeLocalStore();
     const remote = new FailingRemote();
-    await expect(runSyncCycle(remote, local, { pullTables: ["a", "b", "c", "d"] })).resolves.toBeDefined();
+    await expect(
+      runSyncCycle(remote, local, { pullTables: ["a", "b", "c", "d"] }),
+    ).resolves.toBeDefined();
   });
 });

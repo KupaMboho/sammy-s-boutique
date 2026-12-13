@@ -82,8 +82,8 @@ export async function runSyncCycle(
 
   let lastError: string | null = null;
 
-  // 1. Drain the outbox — in order, so a hire's transaction pushes before its
-  //    hire_agreement if both were queued in the same local write.
+  // 1. Drain the outbox — in order, so a sale header pushes before its lines
+  //    and payments if they were queued in the same local write.
   //
   //    First reclaim anything a previous run left mid-push: the app being
   //    reloaded or force-quit between markSyncing and the push resolving

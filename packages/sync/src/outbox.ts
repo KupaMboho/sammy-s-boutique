@@ -105,7 +105,9 @@ export function selectDueMutations(
 }
 
 export function pendingCount(mutations: readonly QueuedMutation[]): number {
-  return mutations.filter((mutation) => mutation.status === "pending" || mutation.status === "syncing").length;
+  return mutations.filter(
+    (mutation) => mutation.status === "pending" || mutation.status === "syncing",
+  ).length;
 }
 
 /** Retry budget exhausted (markFailed's `exhausted: true`) — needs a human, not a timer. */

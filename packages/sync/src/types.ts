@@ -1,69 +1,62 @@
 /**
- * Types for the hand-rolled outbox sync engine (DECISIONS.md ADR-001, ADR-005).
- *
- * The whole design leans on one fact: every table this engine pushes to is either
- * append-only with a client-generated UUIDv7 id (CLAUDE.md rule 8), or — for the
- * handful of genuinely mutable rows (a shift closing, a customer's phone number
- * being corrected) — owned by exactly one device at a time, because there is
- * exactly one tablet in this deployment (ADR-005). That second fact is what makes
- * "last write wins on conflict" a safe default here rather than a data-loss risk:
- * there is no second device to race against.
+ * Types for the hand-rolled outbox sync engine (DECISIONS.md ADR-001, ADR-004).
+ * Kept from the EBC Gowns POS; the table registry is Sammy's (docs/PLAN.md §4).
  */
 
-/** Tables this engine is allowed to push local writes for. Deliberately not "any string". */
 /**
- * Every table this device may push.
+ * Every table this device may push. All of Sammy's tables sync: the phone and the
+ * tablet are both full copies of the business (docs/PLAN.md §4).
  *
- * Note this is deliberately *wider* than `apply_mutation_batch`'s server-side
- * allowlist, and the two must not be reconciled. That RPC exists so a cart's
- * rows commit together against the deferred totals trigger; only tables that
- * need that atomicity belong in it. The rest — `staff` for a PIN rehash,
- * `institutions` for a till-added "Other" entry — go through PostgREST as
- * single writes, where their own RLS policies are the check.
- *
- * Adding a table here does not grant it batch access, and widening the server
- * allowlist to match this union would hand the client atomic write access to
- * tables no flow needs it for.
+ * Insert-only ledgers (stock_movements, payments, sale_lines, refunds, refund_lines,
+ * purchase_lines, cash_ups) are pushed with ON CONFLICT (id) DO NOTHING, so two
+ * devices' rows simply union. Mutable reference rows (products, customers, ...) are
+ * last-write-wins on updated_at, decided by the server.
  */
 export type SyncTable =
-  | "transactions"
-  | "transaction_lines"
-  | "payments"
-  | "stock_movements"
-  | "shifts"
-  | "cash_movements"
+  | "settings"
+  | "fx_rates"
+  | "categories"
+  | "products"
+  | "price_rules"
+  | "suppliers"
   | "customers"
-  // Pushed for exactly one field: `pin_hash`, when a PIN is transparently
-  // re-hashed at the current work factor after a successful unlock (ADR-013).
-  // It has to round-trip to the server rather than staying local, because
-  // staff is pulled at "full" scope — a device-only rehash would be clobbered
-  // by the next pull. `apply_store_rls('staff')` already permits a
-  // store-scoped update, so this widens no server-side privilege.
-  | "staff"
-  | "hire_agreements"
-  | "hire_lines"
-  | "hire_returns"
-  | "hire_return_line_events"
-  | "deposit_ledger"
-  | "reservations"
-  | "reservation_lines"
-  | "orders"
-  | "order_lines"
-  | "deliveries"
-  | "account_payments"
-  | "parked_sales"
-  // Pushed for exactly one case: a cashier adding an institution from the
-  // "Other" box at the till, flagged `is_custom` so the portal can review and
-  // merge it. Institutions are otherwise admin-managed and pulled at "full"
-  // scope. It has to round-trip rather than staying local, or the graduate's
-  // institution would exist on one tablet and nowhere else — no price list
-  // could reach it and no report would count them.
-  | "institutions"
-  | "audit_log";
+  | "purchases"
+  | "purchase_lines"
+  | "sales"
+  | "sale_lines"
+  | "payments"
+  | "refunds"
+  | "refund_lines"
+  | "stock_movements"
+  | "expenses"
+  | "cash_ups";
+
+/** How the server resolves a push for this table (PLAN.md §4). */
+export type ConflictRule = "insert_only" | "last_write_wins" | "forward_status_only";
+
+export const TABLE_CONFLICT_RULE: Record<SyncTable, ConflictRule> = {
+  settings: "last_write_wins",
+  fx_rates: "insert_only",
+  categories: "last_write_wins",
+  products: "last_write_wins",
+  price_rules: "last_write_wins",
+  suppliers: "last_write_wins",
+  customers: "last_write_wins",
+  purchases: "forward_status_only",
+  purchase_lines: "insert_only",
+  sales: "forward_status_only",
+  sale_lines: "insert_only",
+  payments: "insert_only",
+  refunds: "insert_only",
+  refund_lines: "insert_only",
+  stock_movements: "insert_only",
+  expenses: "last_write_wins",
+  cash_ups: "insert_only",
+};
 
 /**
  * `batch` is one atomic multi-row write — a whole cart (header + lines +
- * payments + hire rows) pushed in a single request so the server's deferred
+ * payments + stock movements) pushed in a single request so the server's deferred
  * total-validation trigger sees it complete (ADR-012). Its payload is
  * `{ mutations: BatchedWrite[] }` rather than a single row's columns, and
  * `table`/`rowId` name the bundle's anchor row (the transaction) purely so the
@@ -106,61 +99,33 @@ export interface QueuedMutation extends Mutation {
 }
 
 /**
- * Sync rules from BRIEF §5.2 — not every table syncs the same way. "full" pulls
- * every row for the store on every sync; "scoped" pulls only what's operationally
- * relevant to a live counter (open agreements/orders, recent transactions);
- * "never" never leaves the server (reporting, audit).
+ * "full" pulls every row on every sync. Sammy's whole business is small enough
+ * (tens of products, thousands of sales a year) that every table is "full": a
+ * reinstall or a second device must end up with the complete history, because the
+ * dashboard reads all of it. "never" exists for future server-only tables.
+ *
+ * Order matters: reference tables come first so rows that point at them resolve.
  */
-export type SyncScope = "full" | "scoped" | "never";
+export type SyncScope = "full" | "never";
 
 export const TABLE_SYNC_SCOPE: Record<string, SyncScope> = {
-  products: "full",
-  product_variants: "full",
-  categories: "full",
-  price_lists: "full",
-  price_list_items: "full",
-  stock_levels: "full",
-  stores: "full",
-  hire_policies: "full",
-  lay_buy_policies: "full",
-  // Where a customer pays. Pulled in full: a quotation is often produced on a
-  // tablet with no connection, and one without banking details is one the
-  // customer cannot act on.
-  bank_accounts: "full",
-  damage_fee_tiers: "full",
-  staff: "full",
-  devices: "full",
   settings: "full",
-  institutions: "full",
-  // Reference data behind pricing and the regalia lookup. All "full": a group
-  // rate is a fact about the group, not about this branch, and the till has to
-  // resolve a price with the network down.
-  institution_price_groups: "full",
-  price_list_scopes: "full",
-  price_list_item_tiers: "full",
-  faculties: "full",
-  institution_regalia_specs: "full",
-  hire_agreements: "scoped",
-  hire_lines: "scoped",
-  reservations: "scoped",
-  reservation_lines: "scoped",
-  orders: "scoped",
-  order_lines: "scoped",
-  deliveries: "scoped",
-  customers: "scoped",
-  shifts: "scoped",
-  transactions: "scoped",
-  transaction_lines: "scoped",
-  // Pulled, not just pushed: the return record is the evidence in a dispute
-  // months later, and a reinstall or a replacement tablet must not lose it.
-  // Both local tables already mirror the server's columns exactly.
-  hire_returns: "scoped",
-  hire_return_line_events: "scoped",
-  payments: "scoped",
-  stock_movements: "scoped",
-  audit_log: "never",
-  deposit_ledger: "never",
-  account_payments: "never",
+  fx_rates: "full",
+  categories: "full",
+  products: "full",
+  price_rules: "full",
+  suppliers: "full",
+  customers: "full",
+  purchases: "full",
+  purchase_lines: "full",
+  sales: "full",
+  sale_lines: "full",
+  payments: "full",
+  refunds: "full",
+  refund_lines: "full",
+  stock_movements: "full",
+  expenses: "full",
+  cash_ups: "full",
 };
 
 export interface PullResult {

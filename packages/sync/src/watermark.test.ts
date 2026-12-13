@@ -3,13 +3,11 @@ import { advanceWatermark, getWatermark, nextWatermarkFromRows } from "./waterma
 
 describe("getWatermark", () => {
   it("returns null for a table never synced", () => {
-    expect(getWatermark({}, "transactions")).toBeNull();
+    expect(getWatermark({}, "sales")).toBeNull();
   });
 
   it("returns the stored value", () => {
-    expect(getWatermark({ transactions: "2026-03-10T10:00:00Z" }, "transactions")).toBe(
-      "2026-03-10T10:00:00Z",
-    );
+    expect(getWatermark({ sales: "2026-03-10T10:00:00Z" }, "sales")).toBe("2026-03-10T10:00:00Z");
   });
 });
 
@@ -31,7 +29,10 @@ describe("nextWatermarkFromRows", () => {
   });
 
   it("never regresses even if a later row has an earlier recorded_at than the current watermark", () => {
-    const next = nextWatermarkFromRows([{ recorded_at: "2026-03-10T09:00:00Z" }], "2026-03-10T10:00:00Z");
+    const next = nextWatermarkFromRows(
+      [{ recorded_at: "2026-03-10T09:00:00Z" }],
+      "2026-03-10T10:00:00Z",
+    );
     expect(next).toBe("2026-03-10T10:00:00Z");
   });
 
@@ -43,12 +44,12 @@ describe("nextWatermarkFromRows", () => {
 
 describe("advanceWatermark", () => {
   it("sets a table's watermark without touching others", () => {
-    const store = advanceWatermark({ transactions: "old" }, "payments", "new");
-    expect(store).toEqual({ transactions: "old", payments: "new" });
+    const store = advanceWatermark({ sales: "old" }, "payments", "new");
+    expect(store).toEqual({ sales: "old", payments: "new" });
   });
 
   it("is a no-op when the next watermark is null", () => {
-    const store = { transactions: "old" };
-    expect(advanceWatermark(store, "transactions", null)).toBe(store);
+    const store = { sales: "old" };
+    expect(advanceWatermark(store, "sales", null)).toBe(store);
   });
 });

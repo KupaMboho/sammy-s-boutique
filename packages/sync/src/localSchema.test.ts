@@ -23,7 +23,9 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { TABLE_SYNC_SCOPE } from "./types";
 
-const SCHEMA_PATH = fileURLToPath(new URL("../../../apps/pos/lib/db/schema.ts", import.meta.url));
+const SCHEMA_PATH = fileURLToPath(
+  new URL("../../../apps/mobile/lib/db/schema.ts", import.meta.url),
+);
 
 /**
  * Table names the local schema ends up with, replaying the statements in order.
@@ -73,7 +75,7 @@ describe("the tablet's local schema", () => {
 
   it("parsed the schema at all — a silently empty result would pass everything", () => {
     expect(local.size).toBeGreaterThan(10);
-    expect(local.has("product_variants")).toBe(true);
+    expect(local.has("stock_movements")).toBe(true);
   });
 
   it("leaves no rebuild scratch table behind", () => {
@@ -81,16 +83,5 @@ describe("the tablet's local schema", () => {
     // and drops the real one, which loses the data it was copying.
     const leftovers = [...local].filter((table) => table.endsWith("_new"));
     expect(leftovers).toEqual([]);
-  });
-});
-
-describe("the schema parser itself", () => {
-  it("survives a table rebuild, which renames away and recreates", () => {
-    // SQLite cannot drop NOT NULL in place, so a rebuild is the only way to
-    // relax a column — deliveries (v21) and any future one. The parser must
-    // read that as "the table still exists", not as "the table is gone".
-    const local = localTables();
-    expect(local.has("deliveries")).toBe(true);
-    expect(local.has("deliveries_v20")).toBe(false);
   });
 });
