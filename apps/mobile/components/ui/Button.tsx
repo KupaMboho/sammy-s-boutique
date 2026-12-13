@@ -42,12 +42,19 @@ export function Button({
         style,
       ]}
     >
-      <Text
-        style={[styles.label, size === "large" && { fontSize: fontSize.lg }]}
-        tone={variant === "primary" ? "inverse" : "brand"}
-      >
-        {label}
-      </Text>
+      {({ pressed }) => (
+        <Text
+          style={[
+            styles.label,
+            size === "large" && { fontSize: fontSize.lg },
+            // Fuchsia on blush is 3.6:1; the darker shade keeps a pressed label at AA.
+            pressed && variant !== "primary" && { color: semantic.onPrimarySoft },
+          ]}
+          tone={variant === "primary" ? "inverse" : "brand"}
+        >
+          {label}
+        </Text>
+      )}
     </Pressable>
   );
 }

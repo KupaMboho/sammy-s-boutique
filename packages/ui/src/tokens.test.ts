@@ -21,6 +21,10 @@ const TEXT_PAIRS: ReadonlyArray<readonly [string, string, string]> = [
   ["offline text", colour.offline.fg, colour.offline.bg],
   ["white on danger", colour.neutral[0], colour.danger.solid],
   ["white on success", colour.neutral[0], colour.success.solid],
+  ["error text on background (form fields)", colour.danger.fg, semantic.background],
+  ["secondary text on blush (pressed rows)", semantic.textSecondary, semantic.primarySoft],
+  ["plum heading on white (PDF receipt)", colour.plum[500], colour.neutral[0]],
+  ["muted text on white (PDF receipt)", colour.neutral[600], colour.neutral[0]],
 ];
 
 describe("colour contrast (WCAG AA)", () => {
