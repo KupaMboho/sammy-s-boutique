@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   type ProductFormInput,
+  customerFormSchema,
+  dueDateSchema,
   fieldErrors,
   openingCountSchema,
+  paymentFormSchema,
   productFormSchema,
 } from "./schemas";
 
@@ -78,5 +81,31 @@ describe("openingCountSchema", () => {
     });
     expect(openingCountSchema.safeParse({ qty: "", unitCostUsd: "" }).success).toBe(false);
     expect(openingCountSchema.safeParse({ qty: "0", unitCostUsd: "" }).success).toBe(false);
+  });
+});
+
+describe("Phase 4 forms", () => {
+  it("customer: trims, requires a name, blanks become null", () => {
+    expect(
+      customerFormSchema.parse({ name: " Rudo ", phone: " ", businessName: "Glam", notes: "" }),
+    ).toEqual({ name: "Rudo", phone: null, businessName: "Glam", notes: null });
+    expect(
+      customerFormSchema.safeParse({ name: " ", phone: "", businessName: "", notes: "" }).success,
+    ).toBe(false);
+  });
+
+  it("payment: dollars to cents, more than zero", () => {
+    expect(paymentFormSchema.parse({ amount: "5.50", reference: "" })).toEqual({
+      amount: 550,
+      reference: null,
+    });
+    expect(paymentFormSchema.safeParse({ amount: "0", reference: "" }).success).toBe(false);
+    expect(paymentFormSchema.safeParse({ amount: "", reference: "" }).success).toBe(false);
+  });
+
+  it("due date: blank or a real date", () => {
+    expect(dueDateSchema.parse(" ")).toBeNull();
+    expect(dueDateSchema.parse("2026-12-31")).toBe("2026-12-31");
+    expect(dueDateSchema.safeParse("31/12/2026").success).toBe(false);
   });
 });

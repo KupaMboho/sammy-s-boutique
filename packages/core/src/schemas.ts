@@ -151,6 +151,39 @@ export const supplierFormSchema = z.object({
 export type SupplierFormInput = z.input<typeof supplierFormSchema>;
 export type SupplierForm = z.output<typeof supplierFormSchema>;
 
+export const customerFormSchema = z.object({
+  name: z
+    .string()
+    .transform((v) => v.trim())
+    .pipe(z.string().min(1, "Name: required")),
+  phone: z.string().transform(blankToNull),
+  businessName: z.string().transform(blankToNull),
+  notes: z.string().transform(blankToNull),
+});
+export type CustomerFormInput = z.input<typeof customerFormSchema>;
+export type CustomerForm = z.output<typeof customerFormSchema>;
+
+/** Paying a lay-by or credit balance: an amount in dollars, more than zero. */
+export const paymentFormSchema = z.object({
+  amount: requiredMoney("Amount")
+    .refine((v) => (v ?? 0) > 0, "Amount: more than 0")
+    .transform((v) => v ?? 0),
+  reference: z.string().transform(blankToNull),
+});
+export type PaymentFormInput = z.input<typeof paymentFormSchema>;
+export type PaymentForm = z.output<typeof paymentFormSchema>;
+
+/** An optional due date for a lay-by or credit sale: blank, or a real YYYY-MM-DD date. */
+export const dueDateSchema = z
+  .string()
+  .transform((v) => v.trim())
+  .refine(
+    (v) =>
+      v === "" || (/^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`))),
+    "Due date: use the form 2026-12-31, or leave it blank",
+  )
+  .transform((v) => (v === "" ? null : v));
+
 /** The purchase header: date, rate (e.g. "18.25") and extra costs in rand. */
 export const purchaseHeaderSchema = z.object({
   purchasedOn: isoDate("Date"),
