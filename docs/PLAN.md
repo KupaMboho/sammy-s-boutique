@@ -1,6 +1,6 @@
 # Sammy's Boutique POS — Build Plan (for approval)
 
-Status: **approved 2026-12-13.** Phases 0–4 complete (code; device acceptance pending). Decisions in §8 are answered; details in DECISIONS.md.
+Status: **approved 2026-12-13.** Phases 0–5 complete (code; device acceptance pending; Supabase project to create, see docs/SUPABASE_SETUP.md). Decisions in §8 are answered; details in DECISIONS.md.
 
 Changes made while building Phase 0: `products.list_cost_zar_cents` added (supplier list cost, pre-fills
 purchases and opening stock); receipt sequence moved from `settings` to the local `_device` table (it is
@@ -463,7 +463,7 @@ Built as listed. Rules: ADR-016 (migration v3 adds `sales.closed_at`). CSV files
 **Accept when:** a lay-by reduces _available_ stock but not _on hand_; completing it turns it into a
 sale with correct profit; the owed list matches the sum of open balances.
 
-### Phase 5 — Supabase, sync, second device
+### Phase 5 — Supabase, sync, second device — built 2026-12-14
 
 - Fresh Supabase project (Sammy's own), baseline migration (§3), RLS on all tables + CI guard.
 - Sign-in, sync worker, "Back up now", sync status, failed-mutation screen.
@@ -472,6 +472,13 @@ sale with correct profit; the owed list matches the sum of open balances.
 
 **Accept when:** phone and tablet both sell the same product offline, sync, and both show the same
 stock (including a negative-stock badge if oversold); reinstall + sign in restores every sale.
+
+**Built (ADR-017):** `supabase/migrations/20261214000000_baseline.sql` (17 tables, RLS, conflict
+triggers, `sync_push` / `sync_pull` / `sync_changed_tables`), schema guard test, HTTPS client with no
+new dependency, Backup & sync screen (sign in, status, Back up now, refused changes), device migration
+v4. Tested with two simulated devices (`apps/mobile/test/sync.test.ts`): same last unit sold offline on
+both → both show −1; concurrent price edit; void vs stale refund; reinstall restores every sale and
+report; 300-sale offline day. Photos deferred (OQ16). Setup: `docs/SUPABASE_SETUP.md`.
 
 ### Phase 6 — Polish & release
 

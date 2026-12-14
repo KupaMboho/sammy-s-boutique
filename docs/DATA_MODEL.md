@@ -1,7 +1,11 @@
 # Data model
 
-The device schema is `apps/mobile/lib/db/schema.ts` (v2: v1 plus `sale_lines.cost_source`, ADR-012). The Postgres schema (Phase 5) mirrors it,
-adding `owner_id` (RLS key) and `server_updated_at` (pull watermark). Full DDL: `PLAN.md` §3.
+The device schema is `apps/mobile/lib/db/schema.ts` (v4: v1, plus `sale_lines.cost_source` (v2,
+ADR-012), `sales.closed_at` (v3, ADR-016), and `sales.receipt_no` no longer unique (v4, ADR-017)).
+The Postgres schema, `supabase/migrations/`, mirrors it column for column, adding `owner_id` (RLS key)
+and `server_updated_at` (pull cursor); `packages/sync/src/serverSchema.test.ts` keeps them in step.
+Postgres uses `boolean`, `date` and `timestamptz` where the device stores 0/1 and text; the sync client
+converts (`packages/sync/src/rows.ts`).
 
 ## Conventions
 

@@ -236,3 +236,47 @@ that a lay-by reduce _available_ stock but not _on hand_.
 
 **Consequences.** The "who owes what" total equals the sum of open balances by construction (tested).
 `closed_at` must be mirrored in the Supabase schema in Phase 5.
+
+## ADR-017: Sync with Supabase
+
+**Context.** Phase 5 adds the backup and a second device (PLAN.md §4). The engine from EBC pushed one
+row per request and pulled by a device-side timestamp; Sammy has two devices and pays for mobile data.
+
+**Decision.**
+
+- **No Supabase client library.** The app makes five HTTPS calls (password sign-in, token refresh, and
+  three database functions), written in `packages/sync/src/supabase.ts` with `fetch` injected for tests.
+  No new dependency; the session lives in SecureStore and the password is never stored.
+- **Push** goes through `sync_push(mutations)`: up to 100 queued changes per request, applied in order,
+  each succeeding or failing on its own. A change waits while an earlier change to the same row is
+  waiting or stuck, so a row's edits always arrive in order.
+- **Conflict rules live in Postgres triggers**, not in the app: ledgers refuse updates; reference rows
+  are last-write-wins on `updated_at`; `sales` and `purchases` only move forward
+  (open → completed → part refunded → refunded, or voided / cancelled). A refused stale edit re-stamps
+  the row, so the device that sent it pulls back the winning version.
+- **Pull** goes through `sync_pull(table, cursor)`, oldest first, in pages of 500. The cursor is the
+  server's `server_updated_at` plus the row id, never the device clock. `server_updated_at` uses
+  `clock_timestamp()`, so rows written in one request still have distinct stamps. Rows stamped in the
+  last 15 seconds wait for the next pull, so a row committed late (requests can take up to 8 seconds)
+  is never skipped. `sync_changed_tables` answers "anything new?" in one request, so a quiet sync costs
+  one small call, not 17.
+- **Applying a pulled row** never overwrites a row this device has unsent changes to; the push settles
+  it and the next pull brings the winner. The average-cost cache is never taken from the server; the
+  device recomputes it from its own ledger (ADR-011).
+- **No foreign keys and no unique receipt numbers on the server**, and (migration v4) none on the
+  device either. Rows arrive in any order, and nothing must ever be refused into the backup. A
+  reinstalled phone restarts at P-0001 until its old sales come back; after that, `nextReceiptSeq` moves
+  it past them. A repeat is possible only if it sells before signing in again.
+- **One account for the business.** Every row has `owner_id` (default `auth.uid()`); RLS limits every
+  table to its owner, and the API has no delete. A test (`serverSchema.test.ts`) checks the migration
+  against the device schema column by column, checks RLS and the conflict rules, and checks that every
+  timestamp and boolean is converted on pull.
+- **When it runs:** on start, on sign-in, on returning to the app, within 30 seconds of a change, and
+  every 5 minutes while open. "Back up now" forces it. "Last backed up" changes only after a complete
+  cycle. A change refused 10 times is shown on the Backup screen with the server's reason, and can be
+  retried; nothing is ever deleted from the queue unsent.
+
+**Consequences.** Free tier is enough (a year of Sammy's sales is a few MB). Known limits: two devices
+voiding and refunding the same sale while both offline both land (the void wins the status; the
+refund's rows still count), and a lost race on a price edit is silent. Both are rare for one person.
+Product photos (Storage) are not in this phase: picking photos needs `expo-image-picker` (OQ16).

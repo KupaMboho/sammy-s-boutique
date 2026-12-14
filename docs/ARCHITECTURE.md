@@ -8,7 +8,7 @@ plan and phases: `PLAN.md`.
 ```
 apps/mobile (Expo SDK 58, Expo Router)
   screens ─► hooks (lib/data) ─► SQLite (expo-sqlite)  ◄─ source of truth on the device
-                  │                    └─ _outbox ─► packages/sync ─► Supabase (Phase 5)
+                  │                    └─ _outbox ─► packages/sync ─► Supabase (ADR-017)
                   └─► packages/core  (pure TS: money, FX, pricing, stock, purchases, reports)
 apps/web    static install page on Vercel (no data, no sign-in)
 packages/ui design tokens + contrast checker

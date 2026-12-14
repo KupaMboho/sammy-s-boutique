@@ -181,5 +181,24 @@ shows whether you're over or short. Counting again the same day replaces the fig
 
 ## Works without internet
 
-Everything is saved on your phone first. You don't need data to sell. Online backup comes in a later
-update, and the **More** screen shows how many changes are waiting to back up.
+Everything is saved on your phone first. You don't need data to sell. When there is a connection, the
+app backs up by itself in the background.
+
+## Backup and the second device
+
+**More → Backup & sync.**
+
+- **Sign in once** on each device, with the backup email and password. After that the PIN keeps the
+  app locked; you won't be asked for the password again.
+- The phone and the tablet share everything: sales, stock, customers, lay-bys, expenses. A sale on one
+  shows on the other a few minutes later, once both have had a connection.
+- **Back up now** sends everything straight away and shows when the last backup finished. The More
+  screen shows the same thing in one line.
+- If both devices sell the last one of something while offline, both sales count and the stock shows
+  **−1**. Count the shelf and adjust it.
+- If two devices change the same price at about the same time, the later change wins on both.
+- **New phone or reinstalled app:** install, set your PIN, then sign in on the Backup screen. Every sale
+  comes back. Sign in before you sell, so your receipt numbers carry on from where they were.
+- **"Could not be backed up":** the change is safe on this device. The Backup screen shows why; tap
+  **Try again**. If it keeps failing, show the screen to whoever set up the app.
+- Signing out stops backups from that device. Nothing is deleted.

@@ -41,3 +41,14 @@ replaced by a guess. Tick and date an item when it is answered.
       before the first release build.
 - [x] **OQ13 — CSV files.** Approved 2026-12-13: `expo-file-system` added; exports are shared as `.csv`
       files.
+- [ ] **OQ16 — Product photos.** The plan has photos uploaded to Supabase Storage. The app cannot take or
+      pick a photo yet; that needs `expo-image-picker` (a new dependency, so it needs your approval).
+      Until then `photo_path` stays empty and products show without pictures.
+- [ ] **OQ17 — Whose Supabase account.** The plan says Sammy's own project. Create it in the Gladman
+      Creative Designs organisation (you manage it) or in an organisation under Sammy's email (she owns the
+      data and the bill)? Either works; moving a project between organisations later is possible.
+- [ ] **OQ18 — Free-tier pause.** Supabase pauses a free project after about a week with no activity. The
+      app syncs every few minutes while open, so normal use keeps it awake; after a long break, restore it
+      from the Supabase dashboard (no data is lost, and the devices keep working offline meanwhile). Free
+      tier has no daily server backups; the phone and tablet each hold a full copy. Paid tier ($25/month)
+      only if that is not enough.
