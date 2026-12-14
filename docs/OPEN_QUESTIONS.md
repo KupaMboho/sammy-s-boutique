@@ -32,6 +32,11 @@ replaced by a guess. Tick and date an item when it is answered.
       the deposit if a lay-by is cancelled? The app allows any deposit (even none), any due date, and asks
       her how much to give back on cancel, so it works either way; the answers only change the defaults.
 
+- [ ] **OQ19 — Staff permissions not in the approved list.** Until you say otherwise: every role can
+      sell, give discounts, take payments and do the cash-up; only the owner and a manager can void a
+      sale, refund, cancel a lay-by or enter opening stock. Change any of these by telling us which role
+      may do it (`packages/core/src/permissions.ts`).
+
 ## Technical
 
 - [ ] **OQ9 — EAS project.** Needs `eas init` under the Gladman Expo account (`gladman-creative-designs`)

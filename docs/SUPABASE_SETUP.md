@@ -74,6 +74,25 @@ Security:
 
 - [ ] **Advisors → Security Advisor** shows no errors for the `public` tables.
 
+## 6. The admin website and staff (ADR-018)
+
+1. **Server update.** The staff migration (`supabase/migrations/20261214220902_staff_roles.sql`) must
+   be on the server **before** the phone syncs with this version of the app: the app now records who
+   wrote each row, and the server needs that column. Preview with
+   `npx supabase db push --dry-run`, then `npx supabase db push --yes`.
+2. **Staff login service.** `npx supabase functions deploy staff-login`. It uses the server's own
+   secret key, which Supabase provides to functions automatically; nothing to paste anywhere.
+3. **Run the website locally:** copy `apps/admin/.env.example` to `apps/admin/.env`, fill in the same
+   URL and publishable key as the app (prefixed `VITE_`), then `pnpm --filter @sammys/admin dev`.
+   Sign in with the owner's email and password.
+4. **Host it on Vercel:** New Project → import the GitHub repository → **Root Directory**
+   `apps/admin` (it has its own `vercel.json`) → add `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY` as
+   environment variables → Deploy. Then in Supabase, **Authentication → URL Configuration**: set the
+   **Site URL** to the Vercel address, so password-reset links open the website.
+5. **Add staff** on the website's Staff page: name, role and (for a website login) email. **Give
+   login** sets a starting password; tell it to the person. On the phone, each person picks their name
+   and enters their own PIN.
+
 ## When something goes wrong
 
 - **"That email and password don't match."** Check the user in Authentication → Users is confirmed.

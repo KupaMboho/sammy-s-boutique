@@ -57,7 +57,7 @@ to WhatsApp as PDF or text. Built by Gladman Creative Designs. Forked from the E
 ## Out of scope for v1 (design for, don't build)
 
 Receipt printer (no Bluetooth code in v1, ADR-010), barcode scanning (`products.barcode` is reserved),
-staff/roles, multiple shops, online store, EcoCash API, WhatsApp Business API.
+multiple shops, online store, EcoCash API, WhatsApp Business API.
 
 ## Commands
 

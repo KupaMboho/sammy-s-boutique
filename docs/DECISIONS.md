@@ -280,3 +280,54 @@ row per request and pulled by a device-side timestamp; Sammy has two devices and
 voiding and refunding the same sale while both offline both land (the void wins the status; the
 refund's rows still count), and a lost race on a price edit is silent. Both are rare for one person.
 Product photos (Storage) are not in this phase: picking photos needs `expo-image-picker` (OQ16).
+
+## ADR-018: Staff roles and the admin website
+
+**Context.** The owner asked (2026-12-15) for an admin website like EBC's, to follow sales and
+analytics and to control the POS, with separate logins for an owner, a manager and a supervisor. The
+phone and the tablet get roles too. Until now every row belonged to one Supabase login (ADR-017).
+
+**Decision.**
+
+- **One business, many people.** The business id stays the owner's user id (`owner_id`). A synced
+  `staff` table lists the people: name, role (`owner`, `manager`, `supervisor`), optional email, and
+  `user_id` once they have a website login. The owner's row has a fixed id on every device
+  (`OWNER_STAFF_ID`, the same as `seedId("staff", "owner")`), so copies merge.
+- **One permission table** in `packages/core/src/permissions.ts` (`can(role, permission)`), used by
+  the phone, the tablet and the website. Approved: everyone sees the dashboard and sales, counts stock
+  and looks after customers; owner and manager also see costs and profit and handle products,
+  purchases, expenses and reports; only the owner changes settings, the exchange rate and staff. Items
+  not in the approved matrix (void, refund, cancel lay-by, discounts, opening counts, cash-up) have a
+  cautious default and are OQ19.
+- **The server enforces roles for website logins.** `private.my_business()` and `private.my_role()`
+  (security definer, not callable through the API) read the caller's staff row; every table's
+  row-level security uses them, per table and per action. A login whose staff row is switched off sees
+  nothing at once. A login with no staff row is the owner of its own business, which is how the
+  existing account keeps working.
+- **Every row records who wrote it** (`staff_id`), alongside `device_id`.
+- **The website writes through `sync_push`**, the door the devices use, as device `web`. The
+  conflict rules (insert-only ledgers, last-write-wins, forward-only status) therefore apply to it
+  too, and the devices pick its changes up on their next pull. It never writes the average-cost
+  cache. Voids, refunds, sales and purchases stay on the devices in v1; the website edits products,
+  prices and multi-buys, counts and write-offs, customers, expenses, settings, the exchange rate and
+  staff.
+- **Report numbers come from core.** The website fetches rows, converts them to the device's shape
+  (`fromRemoteRow`) and passes them to the same `buildReport` the phone uses
+  (`reportInputFromRows`, with a parity test against the phone's SQL).
+- **Staff logins without email.** Supabase's built-in mailer only delivers to the project's own team;
+  a mail service would be a new paid dependency. The owner gives a login from the Staff page with a
+  starting password (Edge Function `staff-login`, owner only, using the secret key on the server); the
+  person changes it under "My password".
+- **Phone and tablet.** The device stays signed in to Supabase as the owner. People switch locally:
+  pick your name, enter your own PIN (bcrypt in SecureStore, per device, never synced). The app hides
+  what the role may not do.
+- **Website stack** (approved 2026-12-15): Vite, React, TanStack Router and Query, Tailwind, Radix
+  Dialog, Recharts, supabase-js. Colours come from `@sammys/ui` at start-up, so there is one palette.
+  Hosted as its own Vercel project (`apps/admin`); the install page stays in `apps/web`.
+
+**Consequences.** The server cannot tell a supervisor from the owner on a phone, because the phone
+pushes as the owner: a supervisor's limits on the devices are enforced by the app, not by the
+server. That is acceptable for staff the owner trusts with her phone; a supervisor with their own
+device would need their own login on it (later). Vercel's free Hobby plan is for non-commercial use;
+if that becomes a problem, Cloudflare Pages hosts the same files for free. The website shows only what
+has synced: sales made offline appear when the device next backs up.
