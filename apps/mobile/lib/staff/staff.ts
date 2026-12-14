@@ -1,5 +1,4 @@
-import { type Role, isRole } from "@sammys/core";
-import { seedId } from "../db/seedId";
+import { OWNER_STAFF_ID, type Role, isRole } from "@sammys/core";
 import type { Db } from "../db/port";
 import { type WriteContext, insertRow, shared } from "../db/writeLocal";
 
@@ -9,7 +8,7 @@ import { type WriteContext, insertRow, shared } from "../db/writeLocal";
  * owner manages everyone else from the admin website; the rows reach the devices
  * by sync.
  */
-export const OWNER_STAFF_ID = seedId("staff", "owner");
+export { OWNER_STAFF_ID };
 
 export interface StaffMember {
   readonly id: string;

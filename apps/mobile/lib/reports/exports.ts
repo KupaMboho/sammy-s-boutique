@@ -21,6 +21,7 @@ import {
   slowMovers,
   toCsv,
   utcWindow,
+  REPORT_SLOW_DAYS,
 } from "@sammys/core";
 import type { Db } from "../db/port";
 import { loadBusiness } from "../sales/loadSale";
@@ -38,8 +39,7 @@ export const EXPORT_LABELS: Record<ExportDataset, string> = {
   expenses: "Expenses",
 };
 
-/** Slow movers in the monthly report: not sold in this many days. */
-export const REPORT_SLOW_DAYS = 30;
+export { REPORT_SLOW_DAYS };
 
 /** "2026-12-05 23:30" in Harare time, which a spreadsheet reads as a date. */
 function localStamp(iso: string): string {

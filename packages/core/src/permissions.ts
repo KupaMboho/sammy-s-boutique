@@ -91,3 +91,10 @@ export function can(role: Role | null | undefined, permission: Permission): bool
 export function rolesWith(permission: Permission): readonly Role[] {
   return MATRIX[permission];
 }
+
+/**
+ * The owner's staff row has this fixed id on every device and on the website, so
+ * the copies merge on sync. It is seedId("staff", "owner") from the app
+ * (apps/mobile/lib/db/seedId.ts); a test there checks the two agree.
+ */
+export const OWNER_STAFF_ID = "0421ff9c-66a9-5944-af9b-f87030149297";

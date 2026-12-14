@@ -10,7 +10,8 @@
  * flags are 0/1, exactly as on the device.
  */
 
-import type { PaymentMethod } from "./payments";
+import { accountBalance } from "./accounts";
+import { PAYMENT_METHODS, type PaymentMethod } from "./payments";
 import type { Period } from "./period";
 import { utcWindow } from "./period";
 import {
@@ -301,4 +302,51 @@ export function outstandingFromRows(rows: BusinessRows): OutstandingTotals {
       .filter((p) => openIds.has(p.sale_id))
       .map((p) => ({ saleId: p.sale_id, amountCents: p.amount_cents })),
   );
+}
+
+export interface SaleMoney {
+  /** Everything taken on the sale, net of void reversals (balance = total − refunds − this). */
+  readonly paidCents: number;
+  readonly refundedCents: number;
+  /** What the customer still owes; never below 0. */
+  readonly balanceCents: number;
+  /** Money in by method, in method order, without reversals: "how was it paid". */
+  readonly methods: readonly { readonly method: PaymentMethod; readonly amountCents: number }[];
+}
+
+/** Paid, refunded and owed per sale, as the sale screens and the sales export show them. */
+export function saleMoneyFromRows(
+  rows: Pick<BusinessRows, "sales" | "payments" | "refunds">,
+): Map<string, SaleMoney> {
+  const paid = new Map<string, number>();
+  const methods = new Map<string, Map<PaymentMethod, number>>();
+  for (const p of live(rows.payments)) {
+    paid.set(p.sale_id, (paid.get(p.sale_id) ?? 0) + p.amount_cents);
+    if (p.kind === "refund") continue;
+    const byMethod = methods.get(p.sale_id) ?? new Map<PaymentMethod, number>();
+    byMethod.set(p.method, (byMethod.get(p.method) ?? 0) + p.amount_cents);
+    methods.set(p.sale_id, byMethod);
+  }
+  const refunded = new Map<string, number>();
+  for (const r of live(rows.refunds)) {
+    refunded.set(r.sale_id, (refunded.get(r.sale_id) ?? 0) + r.amount_cents);
+  }
+  const out = new Map<string, SaleMoney>();
+  for (const s of live(rows.sales)) {
+    const paidCents = paid.get(s.id) ?? 0;
+    const refundedCents = refunded.get(s.id) ?? 0;
+    const settled = s.status === "voided" || s.status === "cancelled";
+    out.set(s.id, {
+      paidCents,
+      refundedCents,
+      balanceCents: settled
+        ? 0
+        : Math.max(0, accountBalance({ totalCents: s.total_cents, refundedCents, paidCents })),
+      methods: PAYMENT_METHODS.flatMap((method) => {
+        const amountCents = methods.get(s.id)?.get(method);
+        return amountCents ? [{ method, amountCents }] : [];
+      }),
+    });
+  }
+  return out;
 }

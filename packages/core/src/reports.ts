@@ -416,6 +416,9 @@ export interface StockProduct {
   readonly lastSoldAt: string | null;
 }
 
+/** Slow movers in the monthly report (phone and website): not sold in this many days. */
+export const REPORT_SLOW_DAYS = 30;
+
 export interface SlowMover {
   readonly productId: string;
   readonly name: string;

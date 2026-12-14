@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { WriteContext } from "../lib/db/writeLocal";
 import { OWNER_STAFF_ID, ensureOwnerStaff, listStaff } from "../lib/staff/staff";
+import { seedId } from "../lib/db/seedId";
 import { testDb } from "./sqlite";
 
 const ctx = (staffId: string | null = null): WriteContext => ({
@@ -11,6 +12,10 @@ const ctx = (staffId: string | null = null): WriteContext => ({
 });
 
 describe("staff", () => {
+  it("uses the fixed owner id the website also uses", () => {
+    expect(OWNER_STAFF_ID).toBe(seedId("staff", "owner"));
+  });
+
   it("gives every device the same owner row, once, and queues it for sync", async () => {
     const { db } = await testDb();
     await ensureOwnerStaff(db, ctx());
