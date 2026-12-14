@@ -2,6 +2,8 @@ packages:
   - "apps/*"
   - "packages/*"
 
-# esbuild is Vitest's bundler; it needs its postinstall to fetch the platform binary.
+# Packages whose install step must run: each downloads a platform binary.
+# esbuild is Vitest's bundler; supabase is the Supabase CLI (dev tool, docs/SUPABASE_SETUP.md).
 allowBuilds:
   esbuild: true
+  supabase: true
