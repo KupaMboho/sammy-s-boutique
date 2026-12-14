@@ -42,3 +42,21 @@ describe("fromRemoteRow", () => {
     expect(row).toMatchObject({ is_active: true, sold_at: "x" });
   });
 });
+
+describe("toRemotePayload", () => {
+  it("sends 0/1 flags as booleans and leaves everything else alone", async () => {
+    const { toRemotePayload } = await import("./rows");
+    expect(
+      toRemotePayload("products", { id: "p1", is_active: 0, needs_review: 1, pack_size: 1 }),
+    ).toEqual({
+      id: "p1",
+      is_active: false,
+      needs_review: true,
+      pack_size: 1,
+    });
+    expect(toRemotePayload("sales", { status: "completed", total_cents: 1 })).toEqual({
+      status: "completed",
+      total_cents: 1,
+    });
+  });
+});

@@ -7,7 +7,7 @@
  */
 
 import type { PushOutcome, RemoteClient } from "./engine";
-import { fromRemoteRow } from "./rows";
+import { fromRemoteRow, toRemotePayload } from "./rows";
 import type { PullResult, QueuedMutation, SyncTable } from "./types";
 import { type WatermarkStore, decodeCursor, encodeCursor } from "./watermark";
 
@@ -253,7 +253,7 @@ export function supabaseRemote(
           id: m.id,
           table: m.table,
           op: m.op,
-          payload: m.payload,
+          payload: toRemotePayload(m.table, m.payload),
         })),
       });
       const byId = new Map(results.map((r) => [r.id, r]));

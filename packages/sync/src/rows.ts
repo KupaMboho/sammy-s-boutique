@@ -2,8 +2,8 @@
  * The few places a Postgres row differs from the same row in SQLite, and the
  * conversion back to the device shape on pull (ADR-017).
  *
- * Pushing needs no conversion: the server's `sync_push` reads 0/1 into a boolean
- * and an ISO string into a timestamptz. Pulling does, because the device compares
+ * Pushing turns 0/1 into true/false (toRemotePayload). Pulling turns them back and
+ * rewrites timestamps (fromRemoteRow), because the device compares
  * timestamps as text: Postgres answers `2026-12-14T08:00:00+00:00`, the device
  * writes `2026-12-14T08:00:00.000Z`, and the two must sort together.
  */
@@ -59,6 +59,19 @@ export function fromRemoteRow(
   }
   for (const column of [...SHARED_TIMESTAMPS, ...(TIMESTAMP_COLUMNS[table] ?? [])]) {
     if (column in out) out[column] = toIsoUtc(out[column]);
+  }
+  return out;
+}
+
+/** A queued payload as the server should receive it: 0/1 flags become booleans. */
+export function toRemotePayload(
+  table: SyncTable,
+  payload: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...payload };
+  for (const column of BOOLEAN_COLUMNS[table] ?? []) {
+    const value = out[column];
+    if (value === 0 || value === 1) out[column] = value === 1;
   }
   return out;
 }
