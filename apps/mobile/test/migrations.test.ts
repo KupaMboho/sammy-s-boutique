@@ -5,6 +5,7 @@ import { memoryDb } from "./sqlite";
 
 const SYNCED_TABLES = [
   "settings",
+  "staff",
   "fx_rates",
   "categories",
   "products",

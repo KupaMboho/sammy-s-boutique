@@ -87,8 +87,10 @@ const SHARED_DEVICE = /const SHARED = `([^`]*)`/.exec(DEVICE_SCHEMA)![1]!;
 const device = parseTables(DEVICE_SCHEMA.replaceAll("${SHARED}", SHARED_DEVICE), "");
 const server = parseTables(SERVER_SQL, "public\\.");
 
+/** The array literal after `name`, from the latest migration that defines it. */
 function sqlArray(name: string): string[] {
-  const match = new RegExp(`${name}[^\\[]*\\[([^\\]]*)\\]`, "i").exec(SERVER_SQL);
+  const matches = [...SERVER_SQL.matchAll(new RegExp(`${name}[^\\[]*\\[([^\\]]*)\\]`, "gi"))];
+  const match = matches[matches.length - 1];
   if (!match) throw new Error(`no array for ${name}`);
   return [...match[1]!.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]!);
 }
@@ -134,13 +136,33 @@ describe("the server schema", () => {
     ).toEqual([...SYNC_TABLES].sort());
   });
 
-  it("turns on row-level security with an owner policy for every listed table", () => {
+  it("turns on row-level security for every listed table", () => {
     expect(SERVER_SQL).toMatch(/foreach tbl in array private\.sync_tables\(\) loop/);
     expect(SERVER_SQL).toMatch(/alter table public\.%I enable row level security/);
-    expect(SERVER_SQL).toMatch(/using \(owner_id = \(select auth\.uid\(\)\)\)/);
-    expect(SERVER_SQL).toMatch(/with check \(owner_id = \(select auth\.uid\(\)\)\)/);
+    expect(SERVER_SQL).toMatch(/alter table public\.staff enable row level security/);
     expect(SERVER_SQL).not.toMatch(/grant[^;]*delete[^;]*to authenticated/i);
     expect(SERVER_SQL).not.toMatch(/to anon\b/i);
+  });
+
+  it("checks the business and the role on every read and write (ADR-018)", () => {
+    const roles = SERVER_SQL.slice(SERVER_SQL.lastIndexOf("Security rules by role"));
+    expect(roles).toMatch(/foreach tbl in array private\.sync_tables\(\) loop/);
+    expect(roles).toMatch(/drop policy if exists %I on public\.%I/);
+    for (const command of ["select", "insert", "update"]) {
+      expect(roles).toMatch(new RegExp(`for ${command} to authenticated`));
+    }
+    expect(roles.match(/owner_id = \(select private\.my_business\(\)\)/g)?.length).toBe(4);
+    expect(roles).toMatch(/alter column owner_id set default private\.my_business\(\)/);
+    // Settings, the exchange rate and staff are the owner's alone.
+    expect(roles).toMatch(/when tbl in \('settings', 'fx_rates', 'staff'\) then owner_only/);
+  });
+
+  it("only lets the who-am-I helpers read past the rules, and only for the caller", () => {
+    const definers = [
+      ...SERVER_SQL.matchAll(/create function (\S+)\([^)]*\)[^$]*security definer[\s\S]*?\$\$;/g),
+    ];
+    expect(definers.map((d) => d[1]).sort()).toEqual(["private.my_business", "private.my_role"]);
+    for (const d of definers) expect(d[0]).toMatch(/auth\.uid\(\)/);
   });
 
   it("applies the conflict rule the sync package expects to each table", () => {

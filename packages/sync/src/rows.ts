@@ -18,6 +18,7 @@ export const BOOLEAN_COLUMNS: Partial<Record<SyncTable, readonly string[]>> = {
   products: ["is_active", "needs_review"],
   price_rules: ["is_active"],
   refunds: ["restock"],
+  staff: ["is_active"],
 };
 
 const SHARED_TIMESTAMPS = ["created_at", "updated_at", "deleted_at"] as const;

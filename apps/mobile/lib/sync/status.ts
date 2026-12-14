@@ -46,6 +46,7 @@ export function backupLine(s: BackupSummary, nowMs: number): string {
 
 const TABLE_LABELS: Record<SyncTable, string> = {
   settings: "Shop settings",
+  staff: "Staff member",
   fx_rates: "Exchange rate",
   categories: "Category",
   products: "Product",

@@ -8,15 +8,18 @@ export interface WriteContext {
   /** UTC ISO-8601: one clock reading per user action, shared by every row it writes. */
   readonly now: string;
   readonly newId: () => string;
+  /** The person using the app (ADR-018); stamped on every row they create. */
+  readonly staffId?: string | null;
 }
 
-/** The five shared columns every synced row carries (rule 6), minus the id. */
+/** The shared columns every synced row carries (rule 6), minus the id, plus who wrote it. */
 export function shared(ctx: WriteContext) {
   return {
     created_at: ctx.now,
     updated_at: ctx.now,
     deleted_at: null,
     device_id: ctx.deviceId,
+    staff_id: ctx.staffId ?? null,
   } as const;
 }
 

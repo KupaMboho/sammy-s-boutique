@@ -10,6 +10,7 @@ import { type Db, expoDb } from "./db/port";
 import type { WriteContext } from "./db/writeLocal";
 import { type DeviceRow, ensureDevice } from "./device";
 import { importSeedIfNeeded } from "./seed/importSeed";
+import { OWNER_STAFF_ID, ensureOwnerStaff } from "./staff/staff";
 
 interface AppState {
   readonly db: SQLiteDatabase;
@@ -40,9 +41,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
         breakpoint.tablet;
       const device = await ensureDevice(db, isTablet);
       await importSeedIfNeeded(db, device.id);
+      const repo = expoDb(db);
+      await ensureOwnerStaff(repo, {
+        deviceId: device.id,
+        now: new Date().toISOString(),
+        newId,
+        staffId: OWNER_STAFF_ID,
+      });
       setState({
         db,
-        repo: expoDb(db),
+        repo,
         device,
         writeContext: () => ({ deviceId: device.id, now: new Date().toISOString(), newId }),
       });

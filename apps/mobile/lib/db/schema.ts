@@ -301,4 +301,36 @@ export const MIGRATIONS: readonly string[] = [
   create index idx_sales_kind_status on sales (kind, status);
   create index idx_sales_receipt_no on sales (receipt_no);
   `,
+  // v5 (Phase 5b): staff and roles (ADR-018). `staff` is the business's people
+  // (owner, manager, supervisor), managed by the owner and synced to every device.
+  // Every synced table gains `staff_id`: who wrote the row. PINs are never here:
+  // each person's PIN hash stays in this device's SecureStore (rule 8).
+  `
+  create table staff (${SHARED},
+    staff_id text,
+    name text not null,
+    role text not null check (role in ('owner','manager','supervisor')),
+    email text,
+    user_id text,
+    is_active integer not null default 1
+  );
+  alter table settings add column staff_id text;
+  alter table fx_rates add column staff_id text;
+  alter table categories add column staff_id text;
+  alter table products add column staff_id text;
+  alter table price_rules add column staff_id text;
+  alter table suppliers add column staff_id text;
+  alter table customers add column staff_id text;
+  alter table purchases add column staff_id text;
+  alter table purchase_lines add column staff_id text;
+  alter table sales add column staff_id text;
+  alter table sale_lines add column staff_id text;
+  alter table payments add column staff_id text;
+  alter table refunds add column staff_id text;
+  alter table refund_lines add column staff_id text;
+  alter table stock_movements add column staff_id text;
+  alter table expenses add column staff_id text;
+  alter table cash_ups add column staff_id text;
+  create index idx_sales_staff on sales (staff_id);
+  `,
 ];

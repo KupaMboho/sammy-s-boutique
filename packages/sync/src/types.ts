@@ -14,6 +14,7 @@
  */
 export type SyncTable =
   | "settings"
+  | "staff"
   | "fx_rates"
   | "categories"
   | "products"
@@ -36,6 +37,7 @@ export type ConflictRule = "insert_only" | "last_write_wins" | "forward_status_o
 
 export const TABLE_CONFLICT_RULE: Record<SyncTable, ConflictRule> = {
   settings: "last_write_wins",
+  staff: "last_write_wins",
   fx_rates: "insert_only",
   categories: "last_write_wins",
   products: "last_write_wins",
@@ -101,6 +103,7 @@ export type SyncScope = "full" | "never";
 
 export const TABLE_SYNC_SCOPE: Record<string, SyncScope> = {
   settings: "full",
+  staff: "full",
   fx_rates: "full",
   categories: "full",
   products: "full",
