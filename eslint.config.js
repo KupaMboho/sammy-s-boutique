@@ -34,6 +34,17 @@ export default tseslint.config(
     rules: reactHooks.configs.recommended.rules,
   },
   {
+    files: ["apps/admin/**/*.{ts,tsx}"],
+    languageOptions: { globals: { ...globals.browser } },
+    plugins: { "react-hooks": reactHooks },
+    rules: reactHooks.configs.recommended.rules,
+  },
+  {
+    // Edge Functions run on Deno, deployed with the Supabase CLI.
+    files: ["supabase/functions/**/*.ts"],
+    languageOptions: { globals: { Deno: "readonly" } },
+  },
+  {
     files: ["packages/**/*.ts", "scripts/**/*.mjs", "apps/web/**/*.mjs"],
     languageOptions: { globals: globals.node },
   },

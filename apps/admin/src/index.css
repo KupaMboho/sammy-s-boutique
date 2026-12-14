@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+/*
+ * Colours come from @sammys/ui at start-up (src/lib/theme.ts sets the --sb-*
+ * variables), so the website and the app share one palette and no hex lives here.
+ */
+@theme inline {
+  --color-bg: var(--sb-background);
+  --color-surface: var(--sb-surface);
+  --color-raised: var(--sb-surfaceRaised);
+  --color-line: var(--sb-border);
+  --color-line-strong: var(--sb-borderStrong);
+  --color-ink: var(--sb-textPrimary);
+  --color-muted: var(--sb-textSecondary);
+  --color-inverse: var(--sb-textInverse);
+  --color-primary: var(--sb-primary);
+  --color-primary-pressed: var(--sb-primaryPressed);
+  --color-primary-soft: var(--sb-primarySoft);
+  --color-on-primary-soft: var(--sb-onPrimarySoft);
+  --color-on-primary: var(--sb-primaryText);
+  --color-plum: var(--sb-secondary);
+  --color-on-plum: var(--sb-secondaryText);
+  --color-focus: var(--sb-focusRing);
+  --color-success-bg: var(--sb-success-bg);
+  --color-success-fg: var(--sb-success-fg);
+  --color-warning-bg: var(--sb-warning-bg);
+  --color-warning-fg: var(--sb-warning-fg);
+  --color-danger-bg: var(--sb-danger-bg);
+  --color-danger-fg: var(--sb-danger-fg);
+  --color-danger: var(--sb-danger-solid);
+  --color-info-bg: var(--sb-info-bg);
+  --color-info-fg: var(--sb-info-fg);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}

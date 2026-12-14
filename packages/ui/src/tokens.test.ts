@@ -38,6 +38,11 @@ describe("colour contrast (WCAG AA)", () => {
     ["sales bars on surface", semantic.primary, semantic.surface],
     ["refund bars on card", colour.danger.solid, semantic.surfaceRaised],
     ["refund bars on surface", colour.danger.solid, semantic.surface],
+    // Admin website (apps/admin/src/lib/theme.ts): profit bars and the payment-mix ring.
+    ["profit bars on card", semantic.secondary, semantic.surfaceRaised],
+    ["payment mix: success on card", colour.success.solid, semantic.surfaceRaised],
+    ["payment mix: warning on card", colour.warning.solid, semantic.surfaceRaised],
+    ["payment mix: neutral on card", colour.neutral[500], semantic.surfaceRaised],
   ])("%s pass 3:1 (dashboard chart)", (_label, fg, bg) => {
     expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(AA_LARGE);
   });
