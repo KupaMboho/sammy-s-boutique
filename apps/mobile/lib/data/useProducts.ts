@@ -1,7 +1,8 @@
 import { useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { lowStockLevel } from "@sammys/core";
 import { useApp } from "../AppProvider";
+import { useSync } from "../sync/SyncProvider";
 import { onHandSql, reservedSql } from "../stock/sql";
 
 /** Matches the `settings.low_stock_default` column default, for a shop with no settings row yet. */
@@ -69,9 +70,14 @@ const QUERY = `
   where p.deleted_at is null
   order by coalesce(c.sort_order, 999), p.name collate nocase`;
 
-/** Products with derived stock, reloaded whenever the screen gains focus. */
+/**
+ * Products with derived stock, reloaded whenever the screen gains focus and when a
+ * sync brings in the other device's sales or stock, so the Sell and Stock screens
+ * show the shared stock without leaving the screen.
+ */
 export function useProducts() {
   const { db } = useApp();
+  const { dataVersion } = useSync();
   const [products, setProducts] = useState<readonly ProductListItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -113,6 +119,13 @@ export function useProducts() {
       load();
     }, [load]),
   );
+
+  const seenVersion = useRef(dataVersion);
+  useEffect(() => {
+    if (seenVersion.current === dataVersion) return;
+    seenVersion.current = dataVersion;
+    load();
+  }, [dataVersion, load]);
 
   return { products, error, reload: load };
 }

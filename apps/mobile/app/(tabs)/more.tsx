@@ -12,25 +12,23 @@ import { useApp } from "../../lib/AppProvider";
 import { biometricsAvailable } from "../../lib/lock/biometrics";
 import { useLock } from "../../lib/lock/LockProvider";
 import { biometricsEnabled, setBiometricsEnabled } from "../../lib/lock/pinStore";
+import { backupLine } from "../../lib/sync/status";
+import { useSync } from "../../lib/sync/SyncProvider";
 
 export default function MoreScreen() {
-  const { db, device } = useApp();
+  const { device } = useApp();
+  const sync = useSync();
   const { lock } = useLock();
   const router = useRouter();
   const [canUseBiometrics, setCanUseBiometrics] = useState(false);
   const [bioOn, setBioOn] = useState(false);
-  const [pending, setPending] = useState<number | null>(null);
 
   useEffect(() => {
     (async () => {
       setCanUseBiometrics(await biometricsAvailable());
       setBioOn(await biometricsEnabled());
-      const row = await db.getFirstAsync<{ n: number }>(
-        "select count(*) as n from _outbox where status <> 'synced'",
-      );
-      setPending(row?.n ?? 0);
     })();
-  }, [db]);
+  }, []);
 
   return (
     <Screen title="More">
@@ -97,12 +95,8 @@ export default function MoreScreen() {
         BACKUP
       </Text>
       <Card style={styles.group}>
-        <Text>Not connected yet. Online backup comes in a later update.</Text>
-        <Text tone="secondary">
-          {pending === null
-            ? "…"
-            : `${pending} ${pending === 1 ? "change is" : "changes are"} saved on this device, waiting to back up.`}
-        </Text>
+        <Text>{backupLine(sync, Date.now())}</Text>
+        <Button label="Backup & sync" variant="secondary" onPress={() => router.push("/backup")} />
       </Card>
 
       <Text variant="caption" tone="secondary">

@@ -7,6 +7,7 @@ import { SetPinScreen, UnlockScreen } from "../components/LockScreen";
 import { AppProvider } from "../lib/AppProvider";
 import { CartProvider } from "../lib/cart/CartProvider";
 import { LockProvider, useLock } from "../lib/lock/LockProvider";
+import { SyncProvider } from "../lib/sync/SyncProvider";
 
 export default function RootLayout() {
   return (
@@ -14,9 +15,11 @@ export default function RootLayout() {
       <StatusBar style="dark" />
       <LockProvider>
         <AppProvider>
-          <CartProvider>
-            <LockedApp />
-          </CartProvider>
+          <SyncProvider>
+            <CartProvider>
+              <LockedApp />
+            </CartProvider>
+          </SyncProvider>
         </AppProvider>
       </LockProvider>
     </SafeAreaProvider>
