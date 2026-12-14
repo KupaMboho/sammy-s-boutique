@@ -265,4 +265,40 @@ export const MIGRATIONS: readonly string[] = [
   alter table sales add column closed_at text;
   create index idx_sales_kind_status on sales (kind, status);
   `,
+  // v4 (Phase 5): receipt numbers stop being unique on the device. A pulled sale
+  // with the same number as one of ours (a reinstalled phone that sold before
+  // signing in) must still land, or the pull of every later sale stops with it.
+  // Nothing is ever refused for a repeated number; nextReceiptSeq moves the
+  // device past numbers it learns about (ADR-017). SQLite cannot drop a column
+  // constraint, so the table is rebuilt.
+  `
+  alter table sales rename to sales_v3;
+  create table sales (${SHARED},
+    receipt_no text not null,
+    sold_at text not null,
+    customer_id text,
+    location_note text,
+    kind text not null default 'sale' check (kind in ('sale','layby','credit')),
+    status text not null check (status in ('completed','open','voided','refunded','partially_refunded','cancelled')),
+    subtotal_cents integer not null,
+    line_discount_cents integer not null default 0,
+    cart_discount_cents integer not null default 0,
+    total_cents integer not null,
+    due_date text,
+    void_reason text,
+    closed_at text
+  );
+  insert into sales (id, created_at, updated_at, deleted_at, device_id, receipt_no, sold_at,
+    customer_id, location_note, kind, status, subtotal_cents, line_discount_cents,
+    cart_discount_cents, total_cents, due_date, void_reason, closed_at)
+  select id, created_at, updated_at, deleted_at, device_id, receipt_no, sold_at,
+    customer_id, location_note, kind, status, subtotal_cents, line_discount_cents,
+    cart_discount_cents, total_cents, due_date, void_reason, closed_at
+  from sales_v3;
+  drop table sales_v3;
+  create index idx_sales_sold_at on sales (sold_at);
+  create index idx_sales_customer on sales (customer_id);
+  create index idx_sales_kind_status on sales (kind, status);
+  create index idx_sales_receipt_no on sales (receipt_no);
+  `,
 ];

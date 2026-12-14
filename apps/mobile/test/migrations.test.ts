@@ -104,3 +104,35 @@ describe("local schema migrations", () => {
     db.close();
   });
 });
+
+describe("v4: receipt numbers no longer unique on the device", () => {
+  it("keeps every v3 sale, column for column, and then accepts a repeated number", async () => {
+    const { db, target } = memoryDb();
+    await runMigrations(target, MIGRATIONS.slice(0, 3));
+    db.exec(`
+      insert into sales (id, created_at, updated_at, deleted_at, device_id, receipt_no, sold_at,
+        customer_id, kind, status, subtotal_cents, total_cents, due_date, closed_at)
+      values ('s1', '2026-12-01T08:00:00.000Z', '2026-12-02T08:00:00.000Z', null, 'd1', 'P-0001',
+        '2026-12-01T08:00:00.000Z', 'rudo', 'layby', 'completed', 600, 600, '2026-12-31',
+        '2026-12-02T08:00:00.000Z');
+    `);
+    await runMigrations(target, MIGRATIONS);
+
+    expect(db.prepare("select * from sales where id = 's1'").get()).toMatchObject({
+      receipt_no: "P-0001",
+      customer_id: "rudo",
+      kind: "layby",
+      status: "completed",
+      total_cents: 600,
+      due_date: "2026-12-31",
+      closed_at: "2026-12-02T08:00:00.000Z",
+    });
+    db.exec(`
+      insert into sales (id, created_at, updated_at, device_id, receipt_no, sold_at, status,
+        subtotal_cents, total_cents)
+      values ('s2', 'x', 'x', 'd2', 'P-0001', 'x', 'completed', 100, 100);
+    `);
+    expect(db.prepare("select count(*) as n from sales").get()).toEqual({ n: 2 });
+    db.close();
+  });
+});

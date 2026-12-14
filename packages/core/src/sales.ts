@@ -39,6 +39,28 @@ export function formatReceiptNo(prefix: string, seq: number): string {
   return `${prefix}-${String(seq).padStart(4, "0")}`;
 }
 
+/**
+ * The next free receipt sequence for this device, given every receipt number it
+ * knows (its own and those pulled from the other device). A reinstalled phone
+ * starts again at P-0001; once its old sales come back from the backup, this moves
+ * it past them, so new receipts do not repeat old numbers (ADR-017).
+ */
+export function nextReceiptSeq(
+  prefix: string,
+  receiptNos: readonly string[],
+  current: number,
+): number {
+  let next = current;
+  for (const receiptNo of receiptNos) {
+    if (!receiptNo.startsWith(`${prefix}-`)) continue;
+    const digits = receiptNo.slice(prefix.length + 1);
+    if (!/^\d+$/.test(digits)) continue;
+    const seq = Number(digits);
+    if (Number.isSafeInteger(seq) && seq >= next) next = seq + 1;
+  }
+  return next;
+}
+
 export function canVoid(status: SaleStatus): boolean {
   return status === "completed";
 }

@@ -4,6 +4,7 @@ import {
   canVoid,
   cleanReason,
   formatReceiptNo,
+  nextReceiptSeq,
   planRefund,
   refundAmountCents,
   voidReversals,
@@ -96,5 +97,23 @@ describe("refunds", () => {
   it("rejects empty and unknown requests", () => {
     expect(() => planRefund([three], [])).toThrow(/at least one/);
     expect(() => planRefund([three], [{ saleLineId: "nope", qty: 1 }])).toThrow(/not on this sale/);
+  });
+});
+
+describe("nextReceiptSeq", () => {
+  it("moves past the highest number this device prefix has used", () => {
+    expect(nextReceiptSeq("P", ["P-0001", "P-0042", "T-0100", "P-0007"], 1)).toBe(43);
+  });
+
+  it("never goes backwards", () => {
+    expect(nextReceiptSeq("P", ["P-0003"], 10)).toBe(10);
+  });
+
+  it("ignores the other device and anything that is not prefix-dash-digits", () => {
+    expect(nextReceiptSeq("P", ["T-0500", "PX-0009", "P-12a", "P-"], 5)).toBe(5);
+  });
+
+  it("handles numbers past four digits", () => {
+    expect(nextReceiptSeq("T", ["T-12345"], 1)).toBe(12346);
   });
 });
