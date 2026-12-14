@@ -51,31 +51,22 @@ export const TABLE_CONFLICT_RULE: Record<SyncTable, ConflictRule> = {
   refund_lines: "insert_only",
   stock_movements: "insert_only",
   expenses: "last_write_wins",
-  cash_ups: "insert_only",
+  // A cash-up for a day can be recounted and saved again (lib/reports/cashUp.ts).
+  cash_ups: "last_write_wins",
 };
 
 /**
- * `batch` is one atomic multi-row write — a whole cart (header + lines +
- * payments + stock movements) pushed in a single request so the server's deferred
- * total-validation trigger sees it complete (ADR-012). Its payload is
- * `{ mutations: BatchedWrite[] }` rather than a single row's columns, and
- * `table`/`rowId` name the bundle's anchor row (the transaction) purely so the
- * outbox stays inspectable and ordered like any other entry.
+ * `insert` carries the whole row; `update` carries `id`, the changed columns and
+ * `updated_at`. The server applies both through the `sync_push` RPC.
  */
-export type MutationOp = "insert" | "update" | "batch";
-
-/** One row inside a `batch` mutation's payload, applied in array order. */
-export interface BatchedWrite {
-  readonly table: SyncTable;
-  readonly payload: Record<string, unknown>;
-}
+export type MutationOp = "insert" | "update";
 
 /**
  * One row-level write waiting to leave the device. `insert` mutations are inherently
  * idempotent (the id is already fixed, so a retried push after a lost ack is just a
  * duplicate no-op on the server via ON CONFLICT DO NOTHING). `update` mutations are
- * used only for the small set of mutable tables (shifts, customers) — safe here only
- * because of the single-device assumption above.
+ * resolved by the server per TABLE_CONFLICT_RULE, so a stale device cannot undo a
+ * newer edit or move a sale backwards (ADR-017).
  */
 export interface Mutation {
   readonly id: string;
@@ -130,9 +121,15 @@ export const TABLE_SYNC_SCOPE: Record<string, SyncScope> = {
 
 export interface PullResult {
   readonly table: string;
+  /** Rows already in the device shape (fromRemoteRow): no server-only columns. */
   readonly rows: readonly Record<string, unknown>[];
-  /** The watermark to persist if this pull is applied — the max recorded_at seen. */
+  /**
+   * Opaque cursor to persist once these rows are applied: the server stamp and id
+   * of the last row. Null when nothing was pulled.
+   */
   readonly nextWatermark: string | null;
+  /** The page was full: pull again from nextWatermark. */
+  readonly hasMore?: boolean;
 }
 
 export type SyncPhase = "idle" | "syncing" | "offline";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advanceWatermark, getWatermark, nextWatermarkFromRows } from "./watermark";
+import { advanceWatermark, decodeCursor, encodeCursor, getWatermark } from "./watermark";
 
 describe("getWatermark", () => {
   it("returns null for a table never synced", () => {
@@ -7,49 +7,35 @@ describe("getWatermark", () => {
   });
 
   it("returns the stored value", () => {
-    expect(getWatermark({ sales: "2026-03-10T10:00:00Z" }, "sales")).toBe("2026-03-10T10:00:00Z");
-  });
-});
-
-describe("nextWatermarkFromRows", () => {
-  it("keeps the current watermark when no rows were pulled", () => {
-    expect(nextWatermarkFromRows([], "2026-03-10T10:00:00Z")).toBe("2026-03-10T10:00:00Z");
-  });
-
-  it("advances to the max recorded_at across the batch", () => {
-    const next = nextWatermarkFromRows(
-      [
-        { recorded_at: "2026-03-10T10:00:00Z" },
-        { recorded_at: "2026-03-10T10:05:00Z" },
-        { recorded_at: "2026-03-10T10:02:00Z" },
-      ],
-      null,
-    );
-    expect(next).toBe("2026-03-10T10:05:00Z");
-  });
-
-  it("never regresses even if a later row has an earlier recorded_at than the current watermark", () => {
-    const next = nextWatermarkFromRows(
-      [{ recorded_at: "2026-03-10T09:00:00Z" }],
-      "2026-03-10T10:00:00Z",
-    );
-    expect(next).toBe("2026-03-10T10:00:00Z");
-  });
-
-  it("starts from null when nothing has synced yet", () => {
-    const next = nextWatermarkFromRows([{ recorded_at: "2026-03-10T10:00:00Z" }], null);
-    expect(next).toBe("2026-03-10T10:00:00Z");
+    expect(getWatermark({ sales: "x|1" }, "sales")).toBe("x|1");
   });
 });
 
 describe("advanceWatermark", () => {
   it("sets a table's watermark without touching others", () => {
-    const store = advanceWatermark({ sales: "old" }, "payments", "new");
-    expect(store).toEqual({ sales: "old", payments: "new" });
+    const next = advanceWatermark({ sales: "a|1", products: "b|2" }, "sales", "c|3");
+    expect(next).toEqual({ sales: "c|3", products: "b|2" });
   });
 
   it("is a no-op when the next watermark is null", () => {
-    const store = { sales: "old" };
+    const store = { sales: "a|1" };
     expect(advanceWatermark(store, "sales", null)).toBe(store);
+  });
+});
+
+describe("cursor", () => {
+  it("round-trips the server stamp exactly, microseconds and offset included", () => {
+    const cursor = {
+      stamp: "2026-12-14T08:15:02.123456+00:00",
+      id: "0193b0f4-aaaa-7bbb-8ccc-0123456789ab",
+    };
+    expect(decodeCursor(encodeCursor(cursor))).toEqual(cursor);
+  });
+
+  it("treats a missing or malformed watermark as the start", () => {
+    expect(decodeCursor(null)).toBeNull();
+    expect(decodeCursor("no-bar")).toBeNull();
+    expect(decodeCursor("|id")).toBeNull();
+    expect(decodeCursor("stamp|")).toBeNull();
   });
 });

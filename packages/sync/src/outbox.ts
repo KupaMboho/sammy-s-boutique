@@ -91,17 +91,33 @@ export function reclaimSyncing(mutation: QueuedMutation): QueuedMutation {
   return mutation.status === "syncing" ? { ...mutation, status: "pending" } : mutation;
 }
 
-/** What the outbox drain loop should actually attempt right now. */
+/**
+ * What the outbox drain loop should actually attempt right now, in outbox order.
+ *
+ * A row's changes must reach the server in the order they were made: an update
+ * pushed before its row's insert finds nothing to update, and two updates out of
+ * order would leave the older one standing. So once one of a row's mutations is
+ * held back (waiting out its backoff, or failed and waiting for a person), every
+ * later mutation for that row waits too.
+ */
 export function selectDueMutations(
   mutations: readonly QueuedMutation[],
   now: string,
 ): readonly QueuedMutation[] {
   const nowMs = Date.parse(now);
-  return mutations.filter((mutation) => {
-    if (mutation.status !== "pending") return false;
-    if (mutation.nextRetryAt === null) return true;
-    return Date.parse(mutation.nextRetryAt) <= nowMs;
-  });
+  const blocked = new Set<string>();
+  const due: QueuedMutation[] = [];
+  for (const mutation of mutations) {
+    if (mutation.status === "synced") continue;
+    const key = `${mutation.table}:${mutation.rowId}`;
+    const ready =
+      !blocked.has(key) &&
+      mutation.status === "pending" &&
+      (mutation.nextRetryAt === null || Date.parse(mutation.nextRetryAt) <= nowMs);
+    if (ready) due.push(mutation);
+    else blocked.add(key);
+  }
+  return due;
 }
 
 export function pendingCount(mutations: readonly QueuedMutation[]): number {

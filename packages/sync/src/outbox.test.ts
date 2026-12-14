@@ -101,6 +101,50 @@ describe("selectDueMutations", () => {
     );
     expect(due).toHaveLength(0);
   });
+
+  it("holds a row's later changes while an earlier one waits out its backoff", () => {
+    const future = new Date(Date.parse(NOW) + 60_000).toISOString();
+    const due = selectDueMutations(
+      [
+        queued({ id: "insert", rowId: "p1", nextRetryAt: future }),
+        queued({ id: "update", rowId: "p1", op: "update" }),
+        queued({ id: "other-row", rowId: "p2" }),
+      ],
+      NOW,
+    );
+    expect(due.map((m) => m.id)).toEqual(["other-row"]);
+  });
+
+  it("holds a row's later changes behind a failed one, until a person retries it", () => {
+    const due = selectDueMutations(
+      [
+        queued({ id: "stuck", rowId: "p1", status: "failed" }),
+        queued({ id: "later", rowId: "p1", op: "update" }),
+      ],
+      NOW,
+    );
+    expect(due).toHaveLength(0);
+  });
+
+  it("lets the same row's changes go together, in order, when both are due", () => {
+    const due = selectDueMutations(
+      [queued({ id: "a", rowId: "p1" }), queued({ id: "b", rowId: "p1", op: "update" })],
+      NOW,
+    );
+    expect(due.map((m) => m.id)).toEqual(["a", "b"]);
+  });
+
+  it("does not hold back the same row id in a different table", () => {
+    const future = new Date(Date.parse(NOW) + 60_000).toISOString();
+    const due = selectDueMutations(
+      [
+        queued({ id: "a", table: "sales", rowId: "x", nextRetryAt: future }),
+        queued({ id: "b", table: "products", rowId: "x" }),
+      ],
+      NOW,
+    );
+    expect(due.map((m) => m.id)).toEqual(["b"]);
+  });
 });
 
 describe("pendingCount", () => {
