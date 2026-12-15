@@ -86,6 +86,23 @@ export function calendarMonth(date: string): Period {
   return { from, to: fromUtcMs(nextMonth.getTime() - DAY_MS) };
 }
 
+/**
+ * The period to compare with ("vs last month"). A period that starts on the 1st
+ * is compared with the same days of the month before (1–15 Dec with 1–15 Nov;
+ * all of December with all of November), cut at that month's end. Any other
+ * period is compared with the same number of days just before it (a week with
+ * the week before, today with yesterday).
+ */
+export function previousPeriod(period: Period): Period {
+  const length = daysBetween(period.from, period.to);
+  if (period.from.endsWith("-01")) {
+    const lastMonth = calendarMonth(addDays(period.from, -1));
+    const to = addDays(lastMonth.from, length);
+    return { from: lastMonth.from, to: to > lastMonth.to ? lastMonth.to : to };
+  }
+  return { from: addDays(period.from, -(length + 1)), to: addDays(period.from, -1) };
+}
+
 /** Validates a custom period. */
 export function makePeriod(from: string, to: string): Period {
   if (!isIsoDate(from)) throw new PeriodError("Enter the start date as YYYY-MM-DD");

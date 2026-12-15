@@ -397,6 +397,28 @@ export function buildReport(input: ReportInput, period: Period): Report {
 }
 
 /** "42.11%" from basis points. */
+/**
+ * Change from `previous` to `current` in basis points (2460 = up 24.60%), rounded
+ * half away from zero. Null when there is nothing to compare with (previous is 0).
+ * A loss that shrinks is an improvement: the change is measured against the size
+ * of the previous figure.
+ */
+export function changeBp(current: number, previous: number): number | null {
+  if (previous === 0) return null;
+  return divideRounded((current - previous) * 10_000, Math.abs(previous));
+}
+
+/** Revenue so far on each day of the period (the growth line). */
+export function runningRevenue(
+  daily: readonly DayPoint[],
+): { readonly date: string; readonly totalCents: Cents }[] {
+  let total = 0;
+  return daily.map((d) => {
+    total += d.revenueCents;
+    return { date: d.date, totalCents: total };
+  });
+}
+
 export function formatPercentBp(bp: number): string {
   const sign = bp < 0 ? "-" : "";
   const abs = Math.abs(bp);
