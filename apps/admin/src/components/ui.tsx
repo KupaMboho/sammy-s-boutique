@@ -1,4 +1,5 @@
 import * as Dialog from "@radix-ui/react-dialog";
+import type { LucideIcon } from "lucide-react";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
 
 /** Small building blocks. Colours and sizes come from the theme (index.css); tap targets ≥ 48px. */
@@ -7,7 +8,7 @@ type ButtonKind = "primary" | "secondary" | "danger" | "quiet";
 
 const BUTTON: Record<ButtonKind, string> = {
   primary: "bg-primary text-on-primary hover:bg-primary-pressed",
-  secondary: "bg-raised text-ink border border-line-strong hover:bg-surface",
+  secondary: "bg-raised text-ink border border-line-strong hover:bg-page",
   danger: "bg-danger text-inverse hover:opacity-90",
   quiet: "text-primary hover:bg-primary-soft hover:text-on-primary-soft",
 };
@@ -21,7 +22,7 @@ export function Button({
     <button
       type="button"
       {...props}
-      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON[kind]} ${className}`}
+      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON[kind]} ${className}`}
     />
   );
 }
@@ -38,10 +39,10 @@ export function Card({
   readonly className?: string;
 }) {
   return (
-    <section className={`rounded-xl border border-line bg-raised p-4 ${className}`}>
+    <section className={`rounded-2xl bg-raised p-5 shadow-card ${className}`}>
       {(title || action) && (
         <div className="mb-3 flex items-center justify-between gap-2">
-          {title && <h2 className="text-base font-semibold text-ink">{title}</h2>}
+          {title && <h2 className="font-display text-lg font-semibold text-ink">{title}</h2>}
           {action}
         </div>
       )}
@@ -62,7 +63,7 @@ export function PageHeader({
   return (
     <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-bold text-ink">{title}</h1>
+        <h1 className="font-display text-3xl font-semibold text-ink">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -70,21 +71,53 @@ export function PageHeader({
   );
 }
 
+/** A stat card: round icon, label, big number, and the change against the period before. */
 export function Kpi({
   label,
   value,
   note,
+  icon: Icon,
+  change,
 }: {
   readonly label: string;
   readonly value: string;
   readonly note?: string | undefined;
+  readonly icon?: LucideIcon | undefined;
+  /** Basis points against the previous period; null = nothing to compare with. */
+  readonly change?: number | null | undefined;
 }) {
   return (
-    <div className="rounded-xl border border-line bg-raised p-4">
-      <p className="text-sm text-muted">{label}</p>
-      <p className="mt-1 text-2xl font-bold text-ink tabular-nums">{value}</p>
-      {note && <p className="mt-1 text-xs text-muted">{note}</p>}
+    <div className="flex gap-3 rounded-2xl bg-raised p-4 shadow-card">
+      {Icon && (
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-badge text-badge-ink">
+          <Icon aria-hidden="true" size={22} strokeWidth={1.75} />
+        </span>
+      )}
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-ink">{label}</p>
+        <p className="mt-1 text-2xl font-semibold text-ink tabular-nums">{value}</p>
+        {(change !== undefined || note) && (
+          <p className="mt-1 text-xs text-muted">
+            {change !== undefined && <Change bp={change} />} {note}
+          </p>
+        )}
+      </div>
     </div>
+  );
+}
+
+/** "↑ 24.6%" in green or "↓ 8.0%" in red; the arrow and the word in the label carry it, not colour alone. */
+export function Change({ bp }: { readonly bp: number | null }) {
+  if (bp === null) return <span className="text-xs font-medium text-muted">new</span>;
+  const up = bp >= 0;
+  const pct = (Math.abs(bp) / 100).toFixed(1);
+  return (
+    <span
+      className={`text-xs font-semibold ${up ? "text-up" : "text-down"}`}
+      aria-label={`${up ? "up" : "down"} ${pct} percent`}
+    >
+      {up ? "↑" : "↓"} {pct}%
+    </span>
   );
 }
 
@@ -114,7 +147,7 @@ export function Field({
 }
 
 const INPUT =
-  "block min-h-12 w-full rounded-lg border border-line-strong bg-bg px-3 text-base text-ink";
+  "block min-h-12 w-full rounded-xl border border-line-strong bg-bg px-3 text-base text-ink";
 
 export function TextInput(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={`${INPUT} ${props.className ?? ""}`} />;
@@ -135,7 +168,7 @@ export function Loading({ what = "Loading" }: { readonly what?: string }) {
 export function ErrorNote({ error }: { readonly error: unknown }) {
   const message = error instanceof Error ? error.message : "Something went wrong.";
   return (
-    <p role="alert" className="rounded-lg bg-danger-bg p-3 text-sm text-danger-fg">
+    <p role="alert" className="rounded-xl bg-danger-bg p-3 text-sm text-danger-fg">
       {message}
     </p>
   );
@@ -172,12 +205,12 @@ export function Table({
   readonly children: ReactNode;
 }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-line bg-raised">
+    <div className="overflow-x-auto rounded-2xl bg-raised shadow-card">
       <table className="w-full text-sm">
-        <thead className="bg-surface text-left text-muted">
+        <thead className="border-b border-line text-left text-muted">
           <tr>
             {head.map((h) => (
-              <th key={h.label} className={`px-3 py-2 font-medium ${h.numeric ? "text-right" : ""}`}>
+              <th key={h.label} className={`px-4 py-3 font-medium ${h.numeric ? "text-right" : ""}`}>
                 {h.label}
               </th>
             ))}
@@ -189,8 +222,8 @@ export function Table({
   );
 }
 
-export const td = "px-3 py-2 align-top";
-export const tdNum = "px-3 py-2 text-right tabular-nums align-top";
+export const td = "px-4 py-3 align-top";
+export const tdNum = "px-4 py-3 text-right tabular-nums align-top";
 
 /** A dialog for edit forms. */
 export function Modal({
@@ -209,9 +242,9 @@ export function Modal({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 bg-ink/40" />
-        <Dialog.Content className="fixed top-1/2 left-1/2 max-h-[90vh] w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl bg-raised p-6 shadow-xl">
-          <Dialog.Title className="text-lg font-semibold text-ink">{title}</Dialog.Title>
+        <Dialog.Overlay className="fixed inset-0 bg-night/50" />
+        <Dialog.Content className="fixed top-1/2 left-1/2 max-h-[90vh] w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-raised p-6 shadow-xl">
+          <Dialog.Title className="font-display text-xl font-semibold text-ink">{title}</Dialog.Title>
           {description ? (
             <Dialog.Description className="mt-1 text-sm text-muted">{description}</Dialog.Description>
           ) : (

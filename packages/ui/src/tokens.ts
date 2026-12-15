@@ -157,3 +157,31 @@ export const locale = {
   supplierCurrency: "ZAR",
   timezone: "Africa/Harare",
 } as const;
+
+/**
+ * The admin website's warm style (approved 2026-12-15): brand colours on a
+ * blush-cream page with a deep plum sidebar.
+ */
+export const admin = {
+  /** Page background, behind the white cards. */
+  page: colour.fuchsia[50],
+  sidebar: colour.plum[800],
+  /** Cards and the badge ring inside the sidebar. */
+  sidebarRaised: colour.plum[700],
+  /** Decorative edge only: nothing is told apart by it. */
+  sidebarBorder: colour.plum[600],
+  sidebarText: colour.neutral[0],
+  sidebarMuted: colour.plum[100],
+  /** The current page in the menu: white on brand pink. */
+  sidebarActive: colour.fuchsia[500],
+  /** Round icon badges on the stat cards. */
+  iconBadge: colour.fuchsia[50],
+  iconInk: colour.fuchsia[600],
+  /** Up and down arrows on the stat cards. */
+  up: colour.success.fg,
+  down: colour.danger.fg,
+  /** Payment-mix ring, darkest first. */
+  ring: [colour.plum[700], colour.fuchsia[600], colour.plum[400], colour.fuchsia[400], colour.neutral[500]],
+  /** Selling-days dots, from no sales to the best days. */
+  heat: [colour.neutral[200], colour.fuchsia[200], colour.fuchsia[400], colour.fuchsia[600], colour.plum[700]],
+} as const;

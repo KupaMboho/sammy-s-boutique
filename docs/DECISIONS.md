@@ -322,7 +322,9 @@ phone and the tablet get roles too. Until now every row belonged to one Supabase
   pick your name, enter your own PIN (bcrypt in SecureStore, per device, never synced). The app hides
   what the role may not do.
 - **Website stack** (approved 2026-12-15): Vite, React, TanStack Router and Query, Tailwind, Radix
-  Dialog, Recharts, supabase-js. Colours come from `@sammys/ui` at start-up, so there is one palette.
+  Dialog, Recharts, supabase-js; and for the warm look (approved 2026-12-15) lucide-react icons and
+  Playfair Display headings, self-hosted through @fontsource so no font loads from Google. Colours come
+  from `@sammys/ui` at start-up (`admin` holds the sidebar and page tints), so there is one palette.
   Hosted as its own Vercel project (`apps/admin`); the install page stays in `apps/web`.
 
 **Consequences.** The server cannot tell a supervisor from the owner on a phone, because the phone

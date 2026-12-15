@@ -1,4 +1,4 @@
-import { colour, semantic } from "@sammys/ui";
+import { admin, colour, semantic } from "@sammys/ui";
 
 /** Puts the shared design tokens on :root as CSS variables for Tailwind (index.css). */
 export function applyTheme(root: HTMLElement = document.documentElement): void {
@@ -10,6 +10,13 @@ export function applyTheme(root: HTMLElement = document.documentElement): void {
       root.style.setProperty(`--sb-${status}-${part}`, value);
     }
   }
+  for (const [name, value] of Object.entries(admin)) {
+    if (typeof value === "string") root.style.setProperty(`--sb-admin-${name}`, value);
+  }
+  // Soft tints for gradients and hover states.
+  root.style.setProperty("--sb-fuchsia-100", colour.fuchsia[100]);
+  root.style.setProperty("--sb-plum-50", colour.plum[50]);
+  root.style.setProperty("--sb-plum-900", colour.plum[900]);
 }
 
 /** Chart colours, straight from the tokens (Recharts takes colour strings). */
@@ -18,5 +25,6 @@ export const chartColours = {
   profit: semantic.secondary,
   grid: semantic.border,
   axis: semantic.textSecondary,
-  mix: [semantic.primary, semantic.secondary, colour.success.solid, colour.warning.solid, colour.neutral[500]],
+  ring: admin.ring,
+  heat: admin.heat,
 } as const;

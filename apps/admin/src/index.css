@@ -30,6 +30,27 @@
   --color-danger: var(--sb-danger-solid);
   --color-info-bg: var(--sb-info-bg);
   --color-info-fg: var(--sb-info-fg);
+
+  /* Admin warm style */
+  --color-page: var(--sb-admin-page);
+  --color-side: var(--sb-admin-sidebar);
+  --color-side-raised: var(--sb-admin-sidebarRaised);
+  --color-side-line: var(--sb-admin-sidebarBorder);
+  --color-side-ink: var(--sb-admin-sidebarText);
+  --color-side-muted: var(--sb-admin-sidebarMuted);
+  --color-side-active: var(--sb-admin-sidebarActive);
+  --color-badge: var(--sb-admin-iconBadge);
+  --color-badge-ink: var(--sb-admin-iconInk);
+  --color-up: var(--sb-admin-up);
+  --color-down: var(--sb-admin-down);
+  --color-blush: var(--sb-fuchsia-100);
+  --color-mist: var(--sb-plum-50);
+  --color-night: var(--sb-plum-900);
+
+  --font-display: "Playfair Display", Georgia, "Times New Roman", serif;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --shadow-card: 0 1px 2px rgb(46 21 69 / 0.04), 0 8px 24px -8px rgb(46 21 69 / 0.12);
 }
 
 html,
@@ -39,9 +60,10 @@ body,
 }
 
 body {
-  background: var(--color-surface);
+  background: var(--color-page);
   color: var(--color-ink);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
 }
 
 :focus-visible {

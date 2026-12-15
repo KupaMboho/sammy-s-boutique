@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AA_LARGE, AA_NORMAL, contrastRatio } from "./contrast";
-import { colour, semantic, tapTarget } from "./tokens";
+import { admin, colour, semantic, tapTarget } from "./tokens";
 
 /** Every pairing the app actually renders text in. Add a row when you add a pairing. */
 const TEXT_PAIRS: ReadonlyArray<readonly [string, string, string]> = [
@@ -44,6 +44,32 @@ describe("colour contrast (WCAG AA)", () => {
     ["payment mix: warning on card", colour.warning.solid, semantic.surfaceRaised],
     ["payment mix: neutral on card", colour.neutral[500], semantic.surfaceRaised],
   ])("%s pass 3:1 (dashboard chart)", (_label, fg, bg) => {
+    expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(AA_LARGE);
+  });
+
+  // Admin website, warm style (apps/admin).
+  it.each([
+    ["ink on blush-cream page", semantic.textPrimary, admin.page],
+    ["secondary text on blush-cream page", semantic.textSecondary, admin.page],
+    ["white on plum sidebar", admin.sidebarText, admin.sidebar],
+    ["muted text on plum sidebar", admin.sidebarMuted, admin.sidebar],
+    ["white on sidebar card", admin.sidebarText, admin.sidebarRaised],
+    ["muted text on sidebar card", admin.sidebarMuted, admin.sidebarRaised],
+    ["white on active menu item", admin.sidebarText, admin.sidebarActive],
+    ["up arrow text on card", admin.up, semantic.surfaceRaised],
+    ["up arrow text on blush-cream page", admin.up, admin.page],
+    ["down arrow text on blush-cream page", admin.down, admin.page],
+    ["secondary text on the page gradient's plum end", semantic.textSecondary, colour.plum[50]],
+    ["tagline link on blush-cream page", semantic.onPrimarySoft, admin.page],
+    ["down arrow text on card", admin.down, semantic.surfaceRaised],
+  ])("%s passes 4.5:1 (admin)", (_label, fg, bg) => {
+    expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(AA_NORMAL);
+  });
+
+  it.each<[string, string, string]>([
+    ["stat icon on its badge", admin.iconInk, admin.iconBadge],
+    ...admin.ring.map((c, i): [string, string, string] => [`payment ring segment ${i + 1} on card`, c, semantic.surfaceRaised]),
+  ])("%s passes 3:1 (admin graphics)", (_label, fg, bg) => {
     expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(AA_LARGE);
   });
 

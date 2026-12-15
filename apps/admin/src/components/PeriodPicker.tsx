@@ -1,4 +1,5 @@
 import { type Period, type PeriodKind, formatPeriod, periodFor } from "@sammys/core";
+import { CalendarDays } from "lucide-react";
 import { todayInHarare } from "../lib/format";
 
 const KINDS: readonly { readonly kind: PeriodKind; readonly label: string }[] = [
@@ -11,6 +12,7 @@ export function usePeriod(kind: PeriodKind): Period {
   return periodFor(kind, todayInHarare());
 }
 
+/** The rounded date pill from the design, with the period choices beside it. */
 export function PeriodPicker({
   value,
   onChange,
@@ -21,7 +23,11 @@ export function PeriodPicker({
   const period = usePeriod(value);
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div role="radiogroup" aria-label="Period" className="flex rounded-lg border border-line-strong bg-raised p-1">
+      <span className="flex min-h-12 items-center gap-2 rounded-full bg-raised px-5 text-sm font-medium text-ink shadow-card">
+        <CalendarDays aria-hidden="true" size={18} />
+        {formatPeriod(period)}
+      </span>
+      <div role="radiogroup" aria-label="Period" className="flex rounded-full bg-raised p-1 shadow-card">
         {KINDS.map((k) => (
           <button
             key={k.kind}
@@ -29,15 +35,14 @@ export function PeriodPicker({
             role="radio"
             aria-checked={value === k.kind}
             onClick={() => onChange(k.kind)}
-            className={`min-h-10 rounded-md px-3 text-sm font-medium ${
-              value === k.kind ? "bg-primary text-on-primary" : "text-ink hover:bg-surface"
+            className={`min-h-10 rounded-full px-4 text-sm font-medium ${
+              value === k.kind ? "bg-primary text-on-primary" : "text-ink hover:bg-page"
             }`}
           >
             {k.label}
           </button>
         ))}
       </div>
-      <span className="text-sm text-muted">{formatPeriod(period)}</span>
     </div>
   );
 }

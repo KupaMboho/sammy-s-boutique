@@ -79,10 +79,13 @@ export function CenteredCard({
   readonly children: React.ReactNode;
 }) {
   return (
-    <main className="flex min-h-full items-center justify-center p-4">
-      <div className="w-full max-w-sm rounded-xl border border-line bg-raised p-6">
-        <h1 className="text-2xl font-bold text-plum">{title}</h1>
-        <p className="mb-6 text-sm text-muted">{subtitle}</p>
+    <main className="flex min-h-full items-center justify-center bg-gradient-to-br from-page via-raised to-mist p-4">
+      <div className="w-full max-w-sm rounded-2xl bg-raised p-8 shadow-card">
+        <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-side font-display text-3xl text-side-ink">
+          S
+        </div>
+        <h1 className="text-center font-display text-3xl font-semibold text-ink">{title}</h1>
+        <p className="mb-6 text-center text-sm text-muted">{subtitle}</p>
         {children}
       </div>
     </main>
