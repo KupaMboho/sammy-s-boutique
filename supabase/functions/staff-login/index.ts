@@ -12,6 +12,10 @@
  * Only the owner may call it, and only for staff rows of their own business:
  * the row is read with the caller's own rights (row-level security), and the
  * caller's role comes from my_membership().
+ *
+ * Logins it creates carry the business in app_metadata (which users cannot edit).
+ * A password reset only touches a login with that mark for the caller's business,
+ * so a staff row pointed at someone else's login cannot be used to take it over.
  */
 
 import "@supabase/functions-js/edge-runtime.d.ts";
@@ -23,7 +27,14 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+/** Same rule as the Auth settings and @sammys/core passwordProblem(). */
 const MIN_PASSWORD = 8;
+const passwordProblem = (password: string): string | null =>
+  password.length < MIN_PASSWORD
+    ? `The password needs at least ${MIN_PASSWORD} characters.`
+    : !/[A-Za-z]/.test(password) || !/\d/.test(password)
+      ? "Use letters and numbers together."
+      : null;
 
 const answer = (body: Record<string, unknown>, status = 200) =>
   Response.json(body, { status, headers: CORS });
@@ -44,14 +55,14 @@ const handler = withSupabase({ auth: "user" }, async (req, ctx) => {
   if (typeof staffId !== "string" || typeof password !== "string") {
     return answer({ error: "Missing staff member or password." }, 400);
   }
-  if (password.length < MIN_PASSWORD) {
-    return answer({ error: `The password needs at least ${MIN_PASSWORD} characters.` }, 400);
-  }
+  const problem = passwordProblem(password);
+  if (problem) return answer({ error: problem }, 400);
 
   const { data: me, error: meError } = await ctx.supabase.rpc("my_membership");
-  if (meError || me?.role !== "owner") {
+  if (meError || me?.role !== "owner" || typeof me.business_id !== "string") {
     return answer({ error: "Only the owner can manage staff logins." }, 403);
   }
+  const businessId: string = me.business_id;
 
   const { data: staff, error: staffError } = await ctx.supabase
     .from("staff")
@@ -64,7 +75,18 @@ const handler = withSupabase({ auth: "user" }, async (req, ctx) => {
 
   if (action === "set_password") {
     if (!staff.user_id) return answer({ error: "This staff member has no login yet." }, 400);
-    const { error } = await ctx.supabaseAdmin.auth.admin.updateUserById(staff.user_id, { password });
+    const { data: target, error: targetError } = await ctx.supabaseAdmin.auth.admin.getUserById(
+      staff.user_id,
+    );
+    if (targetError || target.user?.app_metadata?.business_id !== businessId) {
+      return answer(
+        { error: "This login was not made here, so its password can't be changed here." },
+        403,
+      );
+    }
+    const { error } = await ctx.supabaseAdmin.auth.admin.updateUserById(staff.user_id, {
+      password,
+    });
     if (error) return answer({ error: "Could not change the password." }, 500);
     return answer({ ok: true });
   }
@@ -78,6 +100,7 @@ const handler = withSupabase({ auth: "user" }, async (req, ctx) => {
     email,
     password,
     email_confirm: true,
+    app_metadata: { business_id: businessId, staff_id: staff.id },
   });
   if (createError || !created.user) {
     const taken = createError?.message.toLowerCase().includes("already");
