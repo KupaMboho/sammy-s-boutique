@@ -17,6 +17,7 @@ export function CategoryChips({ selected, onSelect }: Props) {
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
+      style={styles.scroller}
       contentContainerStyle={styles.row}
     >
       {chips.map(([key, label]) => {
@@ -40,7 +41,9 @@ export function CategoryChips({ selected, onSelect }: Props) {
 }
 
 const styles = StyleSheet.create({
-  row: { gap: space.sm, paddingVertical: space.xxs },
+  // Without this the list below squeezes the row and cuts the chips in half.
+  scroller: { flexGrow: 0, flexShrink: 0 },
+  row: { gap: space.sm, paddingVertical: space.xxs, alignItems: "center" },
   chip: {
     minHeight: tapTarget.min,
     paddingHorizontal: space.md,

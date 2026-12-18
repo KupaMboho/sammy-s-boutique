@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { HeaderShownContext } from "expo-router/react-navigation";
+import { type ReactNode, useContext } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { semantic, space } from "@sammys/ui";
 import { Text } from "./Text";
 
@@ -12,6 +13,10 @@ interface Props {
 }
 
 export function Screen({ title, children, scroll = true }: Props) {
+  // Under a navigation header the header already clears the status bar; adding
+  // the top inset again left a big empty band below "Payment", "Sale complete"…
+  const headerShown = useContext(HeaderShownContext);
+  const { bottom } = useSafeAreaInsets();
   const content = (
     <>
       {title ? (
@@ -23,9 +28,15 @@ export function Screen({ title, children, scroll = true }: Props) {
     </>
   );
   return (
-    <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
+    <SafeAreaView
+      style={styles.safe}
+      edges={headerShown ? ["left", "right"] : ["top", "left", "right"]}
+    >
       {scroll ? (
-        <ScrollView contentContainerStyle={styles.content}>{content}</ScrollView>
+        // Bottom padding keeps the last card clear of the gesture bar.
+        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: space.xl + bottom }]}>
+          {content}
+        </ScrollView>
       ) : (
         <View style={[styles.content, styles.fill]}>{content}</View>
       )}

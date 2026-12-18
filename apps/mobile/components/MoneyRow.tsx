@@ -14,7 +14,11 @@ export function MoneyRow({
 }) {
   return (
     <View style={styles.row} accessible accessibilityLabel={`${label}: ${value}`}>
-      <Text variant={strong ? "heading" : "body"} tone={strong ? "primary" : "secondary"}>
+      <Text
+        variant={strong ? "heading" : "body"}
+        tone={strong ? "primary" : "secondary"}
+        style={styles.label}
+      >
         {label}
       </Text>
       <Text variant={strong ? "title" : "body"} style={styles.value}>
@@ -31,5 +35,7 @@ const styles = StyleSheet.create({
     alignItems: "baseline",
     gap: space.md,
   },
-  value: { fontVariant: ["tabular-nums"] },
+  // A long product name wraps; the amount never gets pushed off the card.
+  label: { flex: 1, flexShrink: 1 },
+  value: { flexShrink: 0, fontVariant: ["tabular-nums"] },
 });
