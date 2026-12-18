@@ -161,8 +161,30 @@ describe("the server schema", () => {
     const definers = [
       ...SERVER_SQL.matchAll(/create function (\S+)\([^)]*\)[^$]*security definer[\s\S]*?\$\$;/g),
     ];
-    expect(definers.map((d) => d[1]).sort()).toEqual(["private.my_business", "private.my_role"]);
+    expect(definers.map((d) => d[1]).sort()).toEqual(
+      [
+        "private.my_business",
+        "private.my_role",
+        // Reads auth.mfa_factors, which API roles cannot (ADR-020); only the caller's own.
+        "private.mfa_satisfied",
+      ].sort(),
+    );
     for (const d of definers) expect(d[0]).toMatch(/auth\.uid\(\)/);
+    // None of them is reachable through the API.
+    for (const d of definers) expect(d[1]).toMatch(/^private\./);
+  });
+
+  it("makes every synced table refuse a password-only session once codes are on (ADR-020)", () => {
+    const mfa = SERVER_SQL.slice(
+      SERVER_SQL.lastIndexOf("Two-step sign-in, enforced by the server"),
+    );
+    // One loop over the synced table list, so a table added later is covered too.
+    expect(mfa).toMatch(/foreach tbl in array private\.sync_tables\(\) loop/);
+    expect(mfa).toMatch(/as restrictive for all to authenticated/);
+    expect(mfa).toMatch(/using \(\(select private\.mfa_satisfied\(\)\)\)/);
+    expect(mfa).toMatch(/with check \(\(select private\.mfa_satisfied\(\)\)\)/);
+    expect(mfa).toMatch(/'aal2'/);
+    expect(mfa).toMatch(/f\.status = 'verified'/);
   });
 
   it("applies the conflict rule the sync package expects to each table", () => {
