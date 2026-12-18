@@ -333,4 +333,17 @@ export const MIGRATIONS: readonly string[] = [
   alter table cash_ups add column staff_id text;
   create index idx_sales_staff on sales (staff_id);
   `,
+  // v6: product pictures (ADR-021). products.image_id is the picture's file name
+  // ("<uuid>.jpg"), synced like any column; the bytes live in this device's
+  // documents folder and in Supabase Storage. _image_uploads is this device's
+  // queue of pictures taken here and not yet uploaded (never synced).
+  `
+  alter table products add column image_id text;
+  create table _image_uploads (
+    image_name text primary key,
+    created_at text not null,
+    attempts integer not null default 0,
+    last_error text
+  );
+  `,
 ];
