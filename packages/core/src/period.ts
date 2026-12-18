@@ -9,15 +9,18 @@
 
 export const BUSINESS_TIME_ZONE = "Africa/Harare";
 
-const DATE_FORMAT = new Intl.DateTimeFormat("en-CA", {
+const DATE_FORMAT = new Intl.DateTimeFormat("en-US", {
   timeZone: BUSINESS_TIME_ZONE,
   year: "numeric",
   month: "2-digit",
   day: "2-digit",
+  numberingSystem: "latn",
 });
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MS = 86_400_000;
+/** Harare is UTC+2 all year (no daylight saving); the fallback only. */
+const HARARE_OFFSET_MS = 2 * 60 * 60 * 1000;
 
 export interface Period {
   /** First Harare date, inclusive. */
@@ -37,7 +40,28 @@ export class PeriodError extends Error {
 
 /** The Harare calendar date of a UTC ISO timestamp. */
 export function harareDate(iso: string): string {
-  return DATE_FORMAT.format(new Date(iso));
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) throw new PeriodError(`Not a timestamp: ${iso}`);
+  return fromParts(at) ?? new Date(at.getTime() + HARARE_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * Builds YYYY-MM-DD from the formatter's labelled parts, never from its formatted
+ * string: the string's order and separators come from the phone's ICU data and
+ * differ between Android versions (en-CA has given both 2026-12-18 and
+ * 12/18/2026). If the engine lacks formatToParts or returns anything odd, the
+ * caller falls back to the fixed UTC+2 offset.
+ */
+function fromParts(at: Date): string | null {
+  try {
+    const parts = DATE_FORMAT.formatToParts(at);
+    const get = (type: Intl.DateTimeFormatPartTypes) =>
+      parts.find((part) => part.type === type)?.value ?? "";
+    const date = `${get("year")}-${get("month")}-${get("day")}`;
+    return DATE_RE.test(date) ? date : null;
+  } catch {
+    return null;
+  }
 }
 
 export function isIsoDate(value: string): boolean {

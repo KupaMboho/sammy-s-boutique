@@ -1,4 +1,4 @@
-import { assertRate } from "@sammys/core";
+import { assertRate, harareDate } from "@sammys/core";
 import type { Db } from "../db/port";
 import { type WriteContext, insertRow, shared, updateRow } from "../db/writeLocal";
 
@@ -63,12 +63,7 @@ export async function setDefaultRate(
   });
 }
 
-/** Today in Harare as YYYY-MM-DD (en-CA formats dates that way). */
+/** Today in Harare as YYYY-MM-DD (via core's harareDate, which never trusts locale order). */
 export function todayInHarare(now = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Africa/Harare",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
+  return harareDate(now.toISOString());
 }

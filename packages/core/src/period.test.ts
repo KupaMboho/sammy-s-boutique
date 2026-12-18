@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   PeriodError,
   addDays,
@@ -19,6 +19,44 @@ describe("harareDate", () => {
     expect(harareDate("2026-11-30T22:30:00.000Z")).toBe("2026-12-01");
     expect(harareDate("2026-12-05T21:59:59.999Z")).toBe("2026-12-05");
     expect(harareDate("2026-12-05T22:00:00.000Z")).toBe("2026-12-06");
+  });
+
+  describe("on a phone whose Intl behaves differently", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+    const cases: [string, string][] = [
+      ["2026-11-30T22:30:00.000Z", "2026-12-01"],
+      ["2026-12-05T21:59:59.999Z", "2026-12-05"],
+      ["2026-12-31T22:00:00.000Z", "2027-01-01"],
+    ];
+
+    it("falls back to UTC+2 when formatToParts is missing", () => {
+      vi.spyOn(Intl.DateTimeFormat.prototype, "formatToParts").mockImplementation(() => {
+        throw new TypeError("formatToParts is not a function");
+      });
+      for (const [iso, date] of cases) expect(harareDate(iso)).toBe(date);
+    });
+
+    it("falls back when the parts are not plain digits", () => {
+      vi.spyOn(Intl.DateTimeFormat.prototype, "formatToParts").mockReturnValue([
+        { type: "month", value: "Dec" },
+        { type: "literal", value: " " },
+        { type: "day", value: "1" },
+      ]);
+      for (const [iso, date] of cases) expect(harareDate(iso)).toBe(date);
+    });
+
+    it("ignores the formatted string's order (en-CA as 12/18/2026)", () => {
+      // format is a getter on the prototype that returns a bound function.
+      const proto = Intl.DateTimeFormat.prototype as unknown as { format: unknown };
+      vi.spyOn(proto, "format", "get").mockReturnValue(() => "12/01/2026");
+      expect(harareDate("2026-11-30T22:30:00.000Z")).toBe("2026-12-01");
+    });
+  });
+
+  it("rejects a value that is not a timestamp", () => {
+    expect(() => harareDate("not a date")).toThrow(PeriodError);
   });
 });
 

@@ -50,7 +50,9 @@ function localStamp(iso: string): string {
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
-    hour12: false,
+    // h23, not hour12:false: some engines print midnight as "24" with the latter.
+    hourCycle: "h23",
+    numberingSystem: "latn",
   }).formatToParts(new Date(iso));
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
   return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}`;
