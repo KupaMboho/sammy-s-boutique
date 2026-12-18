@@ -10,6 +10,7 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Switch, View } from "react-native";
 import { radius, semantic, space, tapTarget } from "@sammys/ui";
+import { ProductPhoto } from "../../components/ProductPhoto";
 import { Banner } from "../../components/ui/Banner";
 import { Button } from "../../components/ui/Button";
 import { Screen } from "../../components/ui/Screen";
@@ -86,6 +87,13 @@ export default function ProductScreen() {
       {product?.needsReview && product.reviewNote ? (
         <Banner tone="warning" title="Needs checking" message={product.reviewNote} />
       ) : null}
+      {product ? (
+        <ProductPhoto productId={product.id} name={form.name} />
+      ) : (
+        <Text variant="caption" tone="secondary">
+          Save the product first, then you can add a photo.
+        </Text>
+      )}
       <TextField
         label="Name"
         value={form.name}

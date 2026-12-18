@@ -4,7 +4,7 @@
     "slug": "sammys-boutique",
     "owner": "prettyboy_worldwide",
     "scheme": "sammysboutique",
-    "version": "0.1.2",
+    "version": "0.1.3",
     "orientation": "default",
     "userInterfaceStyle": "light",
     "icon": "./assets/icon.png",
@@ -15,7 +15,7 @@
     },
     "android": {
       "package": "com.sammyboutique.pos",
-      "versionCode": 3,
+      "versionCode": 4,
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
@@ -37,6 +37,14 @@
         "expo-local-authentication",
         {
           "faceIDPermission": "Unlock Sammy's Boutique with Face ID."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose product photos for Sammy's Boutique.",
+          "cameraPermission": "Take product photos for Sammy's Boutique.",
+          "microphonePermission": false
         }
       ],
       [

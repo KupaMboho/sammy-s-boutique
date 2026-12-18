@@ -34,6 +34,8 @@ export interface ProductListItem {
   readonly reorderLevel: number | null;
   /** The product's reorder level, or the shop default when it has none. */
   readonly lowLevel: number;
+  /** The product picture (ADR-021), or null for the initial tile. */
+  readonly imageId: string | null;
 }
 
 interface Row {
@@ -56,13 +58,14 @@ interface Row {
   reorder_level: number | null;
   bundle_price_usd_cents: number | null;
   low_default: number | null;
+  image_id: string | null;
 }
 
 const QUERY = `
   select p.id, p.name, p.variant, c.key as category_key, c.name as category_name,
          p.sell_price_usd_cents, p.list_cost_zar_cents, p.pack_size, p.needs_review, p.review_note, p.is_active,
          ${onHandSql("p.id")} as on_hand, ${reservedSql("p.id")} as reserved,
-         r.id as rule_id, r.buy_qty, r.bundle_price_usd_cents, p.avg_cost_usd_cents, p.reorder_level,
+         r.id as rule_id, r.buy_qty, r.bundle_price_usd_cents, p.avg_cost_usd_cents, p.reorder_level, p.image_id,
          (select low_stock_default from settings where deleted_at is null limit 1) as low_default
   from products p
   left join categories c on c.id = p.category_id
@@ -106,6 +109,7 @@ export function useProducts() {
           avgCostUsdCents: r.avg_cost_usd_cents,
           reorderLevel: r.reorder_level,
           lowLevel: lowStockLevel(r.reorder_level, r.low_default ?? DEFAULT_LOW_STOCK),
+          imageId: r.image_id,
         })),
       );
       setError(null);

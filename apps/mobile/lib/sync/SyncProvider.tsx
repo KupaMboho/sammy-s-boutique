@@ -11,6 +11,7 @@ import {
 } from "react";
 import { AppState } from "react-native";
 import { useApp } from "../AppProvider";
+import { transferImages } from "../products/imageFiles";
 import { supabaseConfig } from "./config";
 import {
   bindAccount,
@@ -113,6 +114,12 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       const status = await runSyncCycle(supabaseRemote(config, appFetch, session), local);
       if (status.lastSyncedAt) await setLastBackupAt(repo, status.lastSyncedAt);
       setLastError(status.lastError);
+      // Pictures ride along after the rows (ADR-021); a failure waits for next time.
+      const token = session.current ? await session.accessToken().catch(() => null) : null;
+      if (token) {
+        const pictures = await transferImages(repo, config, appFetch, token).catch(() => null);
+        if (pictures && pictures.downloaded > 0) pulledSomething = true;
+      }
       if (pulledSomething) setDataVersion((v) => v + 1);
       setPhase(session.current ? status.phase : "signed_out");
     } catch (error) {

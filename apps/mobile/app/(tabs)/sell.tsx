@@ -5,6 +5,7 @@ import { Alert, FlatList, Pressable, StyleSheet, View } from "react-native";
 import { radius, semantic, space, tapTarget } from "@sammys/ui";
 import { CartPanel } from "../../components/CartPanel";
 import { CategoryChips } from "../../components/CategoryChips";
+import { ProductThumb } from "../../components/ProductThumb";
 import { ReviewBanner } from "../../components/ReviewBanner";
 import { SearchField } from "../../components/SearchField";
 import { Badge } from "../../components/ui/Badge";
@@ -110,6 +111,7 @@ export default function SellScreen() {
               ]}
             >
               <View style={styles.tileTop}>
+                <ProductThumb name={item.name} imageId={item.imageId} />
                 <Text variant="heading" numberOfLines={2} style={styles.flex}>
                   {item.name}
                 </Text>
