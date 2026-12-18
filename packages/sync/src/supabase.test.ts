@@ -2,11 +2,15 @@ import { describe, expect, it } from "vitest";
 import { createMutation } from "./outbox";
 import {
   AuthError,
+  CodeRequiredError,
+  tokenAal,
   type FetchLike,
   needsRefresh,
   refreshSession,
+  signInStep,
   signInWithPassword,
   supabaseRemote,
+  verifyTotpCode,
 } from "./supabase";
 import type { QueuedMutation } from "./types";
 
@@ -214,5 +218,136 @@ describe("supabaseRemote", () => {
     }));
     const remote = supabaseRemote(CONFIG, fetchFn, TOKENS);
     await expect(remote.pull("sales", null)).rejects.toThrow("Could not find the function");
+  });
+});
+
+describe("authenticator codes (ADR-020)", () => {
+  const tokenBody = (factors: unknown[]) => ({
+    access_token: "a1",
+    refresh_token: "r1",
+    expires_in: 3600,
+    user: { id: "u1", email: "sammy@example.com", factors },
+  });
+
+  it("signs straight in when no code is set up", async () => {
+    const { fetchFn } = fakeFetch(() => ({ body: tokenBody([]) }));
+    const step = await signInStep(CONFIG, fetchFn, "sammy@example.com", "pw", 1000);
+    expect(step.kind).toBe("signed_in");
+  });
+
+  it("ignores a factor that was never verified", async () => {
+    const { fetchFn } = fakeFetch(() => ({
+      body: tokenBody([{ id: "f0", factor_type: "totp", status: "unverified" }]),
+    }));
+    expect((await signInStep(CONFIG, fetchFn, "s@e.co", "pw")).kind).toBe("signed_in");
+  });
+
+  it("asks for a code when a verified authenticator is on", async () => {
+    const { fetchFn } = fakeFetch(() => ({
+      body: tokenBody([{ id: "f1", factor_type: "totp", status: "verified" }]),
+    }));
+    const step = await signInStep(CONFIG, fetchFn, "s@e.co", "pw", 1000);
+    expect(step).toMatchObject({ kind: "needs_code", factorId: "f1" });
+  });
+
+  it("challenges then verifies, returning the full session", async () => {
+    const { fetchFn, calls } = fakeFetch((call) =>
+      call.url.endsWith("/challenge")
+        ? { body: { id: "c1" } }
+        : {
+            body: { access_token: "a2", refresh_token: "r2", expires_in: 3600, user: { id: "u1" } },
+          },
+    );
+    const partial = {
+      accessToken: "a1",
+      refreshToken: "r1",
+      expiresAt: 0,
+      userId: "u1",
+      email: "s@e.co",
+    };
+    const session = await verifyTotpCode(CONFIG, fetchFn, partial, "f1", "123 456", 1000);
+    expect(calls.map((c) => c.url)).toEqual([
+      "https://demo.supabase.co/auth/v1/factors/f1/challenge",
+      "https://demo.supabase.co/auth/v1/factors/f1/verify",
+    ]);
+    expect(calls[0]!.headers.Authorization).toBe("Bearer a1");
+    expect(calls[1]!.body).toEqual({ challenge_id: "c1", code: "123456" });
+    expect(session).toEqual({
+      accessToken: "a2",
+      refreshToken: "r2",
+      expiresAt: 4600,
+      userId: "u1",
+      email: "s@e.co",
+    });
+  });
+
+  it("refuses a malformed code without calling the server", async () => {
+    const { fetchFn, calls } = fakeFetch(() => ({ body: {} }));
+    const partial = {
+      accessToken: "a1",
+      refreshToken: "r1",
+      expiresAt: 0,
+      userId: "u1",
+      email: "",
+    };
+    await expect(verifyTotpCode(CONFIG, fetchFn, partial, "f1", "12a")).rejects.toBeInstanceOf(
+      AuthError,
+    );
+    expect(calls).toHaveLength(0);
+  });
+
+  it("says plainly when the code is wrong", async () => {
+    const { fetchFn } = fakeFetch((call) =>
+      call.url.endsWith("/challenge")
+        ? { body: { id: "c1" } }
+        : { status: 422, body: { msg: "Invalid TOTP code entered" } },
+    );
+    const partial = {
+      accessToken: "a1",
+      refreshToken: "r1",
+      expiresAt: 0,
+      userId: "u1",
+      email: "",
+    };
+    const attempt = verifyTotpCode(CONFIG, fetchFn, partial, "f1", "000000");
+    await expect(attempt).rejects.toBeInstanceOf(AuthError);
+    await expect(attempt).rejects.toThrow("That code didn't work");
+  });
+});
+
+describe("tokenAal and refresh with codes on", () => {
+  const jwt = (claims: object) =>
+    `h.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.s`;
+
+  it("reads the assurance level from a token", () => {
+    expect(tokenAal(jwt({ aal: "aal2", name: "Sammy ✨" }))).toBe("aal2");
+    expect(tokenAal(jwt({ aal: "aal1" }))).toBe("aal1");
+    expect(tokenAal("not-a-jwt")).toBeNull();
+  });
+
+  it("stops a refresh that would keep a password-only login going", async () => {
+    const { fetchFn } = fakeFetch(() => ({
+      body: {
+        access_token: jwt({ aal: "aal1" }),
+        refresh_token: "r2",
+        expires_in: 3600,
+        user: { id: "u1", factors: [{ id: "f1", factor_type: "totp", status: "verified" }] },
+      },
+    }));
+    await expect(refreshSession(CONFIG, fetchFn, "r1")).rejects.toBeInstanceOf(CodeRequiredError);
+  });
+
+  it("refreshes a login that gave its code", async () => {
+    const { fetchFn } = fakeFetch(() => ({
+      body: {
+        access_token: jwt({ aal: "aal2" }),
+        refresh_token: "r2",
+        expires_in: 3600,
+        user: { id: "u1", factors: [{ id: "f1", factor_type: "totp", status: "verified" }] },
+      },
+    }));
+    await expect(refreshSession(CONFIG, fetchFn, "r1")).resolves.toMatchObject({
+      refreshToken: "r2",
+    });
   });
 });

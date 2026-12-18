@@ -1,13 +1,15 @@
 import {
   AuthError,
+  CodeRequiredError,
   type FetchLike,
   type Session,
   type SupabaseConfig,
   type TokenSource,
   needsRefresh,
   refreshSession,
-  signInWithPassword,
+  signInStep,
   signOutRemote,
+  verifyTotpCode,
 } from "@sammys/sync";
 import * as SecureStore from "expo-secure-store";
 
@@ -57,19 +59,29 @@ async function load(): Promise<Session | null> {
   }
 }
 
+/** What a password sign-in led to: done, or waiting for the authenticator code. */
+export type SignInResult =
+  { readonly kind: "signed_in"; readonly session: Session } | { readonly kind: "needs_code" };
+
 export class SessionManager implements TokenSource {
   private session: Session | null = null;
   private refreshing: Promise<Session | null> | null = null;
+  /** A password-only first step, held in memory only until the code arrives. */
+  private pending: { readonly partial: Session; readonly factorId: string } | null = null;
 
   constructor(
     private readonly config: SupabaseConfig,
     private readonly fetchFn: FetchLike,
-    /** The server refused the saved session (revoked, password changed). */
-    private readonly onSignedOut: () => void,
+    /** The server refused the saved session (revoked, password changed, code now required). */
+    private readonly onSignedOut: (reason: string) => void,
   ) {}
 
   async restore(): Promise<Session | null> {
-    this.session = await load();
+    const saved = await load();
+    // Refresh before the first sync: the refresh answer says whether this login
+    // still meets the account's rules (two-step sign-in turned on since, ADR-020).
+    // Offline, the refresh just waits; the session stays.
+    this.session = saved ? { ...saved, expiresAt: 0 } : null;
     return this.session;
   }
 
@@ -77,11 +89,38 @@ export class SessionManager implements TokenSource {
     return this.session;
   }
 
-  async signIn(email: string, password: string): Promise<Session> {
-    const session = await signInWithPassword(this.config, this.fetchFn, email, password);
+  async signIn(email: string, password: string): Promise<SignInResult> {
+    const step = await signInStep(this.config, this.fetchFn, email, password);
+    if (step.kind === "needs_code") {
+      this.pending = { partial: step.partial, factorId: step.factorId };
+      return { kind: "needs_code" };
+    }
+    this.pending = null;
+    await save(step.session);
+    this.session = step.session;
+    return { kind: "signed_in", session: step.session };
+  }
+
+  /** The authenticator code after a password sign-in that asked for one. */
+  async verifyCode(code: string): Promise<Session> {
+    const pending = this.pending;
+    if (!pending) throw new AuthError("Sign in with your email and password first.");
+    const session = await verifyTotpCode(
+      this.config,
+      this.fetchFn,
+      pending.partial,
+      pending.factorId,
+      code,
+    );
+    this.pending = null;
     await save(session);
     this.session = session;
     return session;
+  }
+
+  /** Back to the email and password (a wrong account, or the code app is not to hand). */
+  cancelCode(): void {
+    this.pending = null;
   }
 
   async signOut(): Promise<void> {
@@ -113,7 +152,11 @@ export class SessionManager implements TokenSource {
       if (error instanceof AuthError) {
         this.session = null;
         await clear();
-        this.onSignedOut();
+        this.onSignedOut(
+          error instanceof CodeRequiredError
+            ? error.message
+            : "Your sign-in has expired. Sign in again to keep backing up.",
+        );
         return null;
       }
       throw error; // offline: try again next time, still signed in

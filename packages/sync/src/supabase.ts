@@ -103,6 +103,14 @@ function toSession(body: Record<string, unknown>, nowSeconds: number): Session {
   };
 }
 
+/** The first verified authenticator-app factor on the user, if they turned codes on (ADR-020). */
+function verifiedTotpFactor(body: Record<string, unknown>): string | null {
+  const user = (body.user ?? {}) as Record<string, unknown>;
+  const factors = Array.isArray(user.factors) ? (user.factors as Record<string, unknown>[]) : [];
+  const factor = factors.find((f) => f.factor_type === "totp" && f.status === "verified");
+  return factor && typeof factor.id === "string" ? factor.id : null;
+}
+
 async function tokenRequest(
   config: SupabaseConfig,
   fetchFn: FetchLike,
@@ -110,6 +118,16 @@ async function tokenRequest(
   body: Record<string, string>,
   nowSeconds: number,
 ): Promise<Session> {
+  return (await tokenAnswer(config, fetchFn, grant, body, nowSeconds)).session;
+}
+
+async function tokenAnswer(
+  config: SupabaseConfig,
+  fetchFn: FetchLike,
+  grant: "password" | "refresh_token",
+  body: Record<string, string>,
+  nowSeconds: number,
+): Promise<{ session: Session; totpFactorId: string | null }> {
   const response = await request(
     fetchFn,
     `${base(config)}/auth/v1/token?grant_type=${grant}`,
@@ -131,7 +149,89 @@ async function tokenRequest(
     }
     throw new Error(message);
   }
-  return toSession((await response.json()) as Record<string, unknown>, nowSeconds);
+  const answer = (await response.json()) as Record<string, unknown>;
+  return { session: toSession(answer, nowSeconds), totpFactorId: verifiedTotpFactor(answer) };
+}
+
+/**
+ * A password sign-in. When the person has authenticator codes on, the session is
+ * only a first step (aal1): the server refuses their data until `verifyTotpCode`
+ * turns it into a full one, so it must not be saved or used for sync yet.
+ */
+export type PasswordSignIn =
+  | { readonly kind: "signed_in"; readonly session: Session }
+  | { readonly kind: "needs_code"; readonly partial: Session; readonly factorId: string };
+
+export async function signInStep(
+  config: SupabaseConfig,
+  fetchFn: FetchLike,
+  email: string,
+  password: string,
+  nowSeconds = Math.floor(Date.now() / 1000),
+): Promise<PasswordSignIn> {
+  const { session, totpFactorId } = await tokenAnswer(
+    config,
+    fetchFn,
+    "password",
+    { email: email.trim(), password },
+    nowSeconds,
+  );
+  return totpFactorId
+    ? { kind: "needs_code", partial: session, factorId: totpFactorId }
+    : { kind: "signed_in", session };
+}
+
+/** Second step: the 6-digit code from the authenticator app. Returns the full session. */
+export async function verifyTotpCode(
+  config: SupabaseConfig,
+  fetchFn: FetchLike,
+  partial: Session,
+  factorId: string,
+  code: string,
+  nowSeconds = Math.floor(Date.now() / 1000),
+): Promise<Session> {
+  const digits = code.replace(/\s/g, "");
+  if (!/^\d{6}$/.test(digits)) throw new AuthError("Enter the 6-digit code from your app.");
+  const headers = {
+    apikey: config.key,
+    Authorization: `Bearer ${partial.accessToken}`,
+    "Content-Type": "application/json",
+  };
+  const factorUrl = `${base(config)}/auth/v1/factors/${encodeURIComponent(factorId)}`;
+  const challenge = await request(
+    fetchFn,
+    `${factorUrl}/challenge`,
+    { method: "POST", headers, body: "{}" },
+    DEFAULT_TIMEOUT_MS,
+  );
+  if (!challenge.ok) throw await codeError(challenge);
+  const { id: challengeId } = (await challenge.json()) as { id?: unknown };
+  if (typeof challengeId !== "string") throw new Error("The server's code check was incomplete");
+  const verify = await request(
+    fetchFn,
+    `${factorUrl}/verify`,
+    { method: "POST", headers, body: JSON.stringify({ challenge_id: challengeId, code: digits }) },
+    DEFAULT_TIMEOUT_MS,
+  );
+  if (!verify.ok) throw await codeError(verify);
+  const session = toSession((await verify.json()) as Record<string, unknown>, nowSeconds);
+  return {
+    ...session,
+    email: session.email || partial.email,
+    userId: session.userId || partial.userId,
+  };
+}
+
+async function codeError(response: { json(): Promise<unknown>; status: number }): Promise<Error> {
+  const message = await errorText(response);
+  if (response.status >= 400 && response.status < 500) {
+    return new AuthError(
+      /invalid|expired|mismatch/i.test(message)
+        ? "That code didn't work. Check the time on your phone and try a fresh code."
+        : message,
+    );
+  }
+  return new Error(message);
 }
 
 export function signInWithPassword(
@@ -144,19 +244,67 @@ export function signInWithPassword(
   return tokenRequest(config, fetchFn, "password", { email: email.trim(), password }, nowSeconds);
 }
 
+/**
+ * The assurance level inside an access token ("aal1" password only, "aal2" with a
+ * code). Decoded by hand: Hermes has no Buffer, and atob is not on every engine.
+ */
+export function tokenAal(accessToken: string): string | null {
+  const part = accessToken.split(".")[1];
+  if (!part) return null;
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+  let bits = 0;
+  let value = 0;
+  let text = "";
+  for (const char of part.replace(/=+$/, "")) {
+    const index = alphabet.indexOf(char === "+" ? "-" : char === "/" ? "_" : char);
+    if (index < 0) return null;
+    value = (value << 6) | index;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      text += String.fromCharCode((value >> bits) & 0xff);
+    }
+  }
+  try {
+    const claims = JSON.parse(decodeURIComponent(escapeBytes(text))) as Record<string, unknown>;
+    return typeof claims.aal === "string" ? claims.aal : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Latin-1 bytes to %XX so decodeURIComponent reads them as UTF-8. */
+function escapeBytes(bytes: string): string {
+  let out = "";
+  for (let i = 0; i < bytes.length; i += 1) {
+    out += `%${bytes.charCodeAt(i).toString(16).padStart(2, "0")}`;
+  }
+  return out;
+}
+
+/** Thrown by a refresh when the person has turned codes on but this login never gave one. */
+export class CodeRequiredError extends AuthError {}
+
 export function refreshSession(
   config: SupabaseConfig,
   fetchFn: FetchLike,
   refreshToken: string,
   nowSeconds = Math.floor(Date.now() / 1000),
 ): Promise<Session> {
-  return tokenRequest(
+  return tokenAnswer(
     config,
     fetchFn,
     "refresh_token",
     { refresh_token: refreshToken },
     nowSeconds,
-  );
+  ).then(({ session, totpFactorId }) => {
+    if (totpFactorId && tokenAal(session.accessToken) !== "aal2") {
+      throw new CodeRequiredError(
+        "Two-step sign-in is now on for this account. Sign in again with your code to keep backing up.",
+      );
+    }
+    return session;
+  });
 }
 
 /** Refresh a minute early, so a token never expires mid-cycle. */

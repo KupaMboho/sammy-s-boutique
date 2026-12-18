@@ -31,7 +31,10 @@ interface SyncContextValue {
   readonly lastError: string | null;
   /** Goes up each time a sync brings in rows from the other device. */
   readonly dataVersion: number;
-  signIn(email: string, password: string): Promise<void>;
+  /** "needs_code" when the account has two-step sign-in on: call verifyCode next. */
+  signIn(email: string, password: string): Promise<"signed_in" | "needs_code">;
+  verifyCode(code: string): Promise<void>;
+  cancelCode(): void;
   signOut(): Promise<void>;
   /** "Back up now": a full cycle, whatever the timers say. */
   syncNow(): Promise<void>;
@@ -78,10 +81,10 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const session = useMemo(
     () =>
       config
-        ? new SessionManager(config, appFetch, () => {
+        ? new SessionManager(config, appFetch, (reason) => {
             setEmail(null);
             setPhase("signed_out");
-            setLastError("Your sign-in has expired. Sign in again to keep backing up.");
+            setLastError(reason);
           })
         : null,
     [config],
@@ -158,18 +161,37 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     };
   }, [session, repo, runCycle]);
 
-  const signIn = useCallback(
-    async (address: string, password: string) => {
-      if (!session) throw new Error("Backup is not set up in this version of the app.");
-      const signedIn = await session.signIn(address, password);
+  const finishSignIn = useCallback(
+    async (signedIn: { readonly userId: string; readonly email: string }) => {
       await bindAccount(repo, signedIn.userId);
       setEmail(signedIn.email);
       setLastError(null);
       setPhase("idle");
       await runCycle();
     },
-    [session, repo, runCycle],
+    [repo, runCycle],
   );
+
+  const signIn = useCallback(
+    async (address: string, password: string) => {
+      if (!session) throw new Error("Backup is not set up in this version of the app.");
+      const result = await session.signIn(address, password);
+      if (result.kind === "needs_code") return "needs_code";
+      await finishSignIn(result.session);
+      return "signed_in";
+    },
+    [session, finishSignIn],
+  );
+
+  const verifyCode = useCallback(
+    async (code: string) => {
+      if (!session) throw new Error("Backup is not set up in this version of the app.");
+      await finishSignIn(await session.verifyCode(code));
+    },
+    [session, finishSignIn],
+  );
+
+  const cancelCode = useCallback(() => session?.cancelCode(), [session]);
 
   const signOut = useCallback(async () => {
     if (!session) return;
@@ -188,6 +210,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       lastError,
       dataVersion,
       signIn,
+      verifyCode,
+      cancelCode,
       signOut,
       syncNow: runCycle,
       refreshCounts,
@@ -200,6 +224,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       lastError,
       dataVersion,
       signIn,
+      verifyCode,
+      cancelCode,
       signOut,
       runCycle,
       refreshCounts,

@@ -128,6 +128,13 @@ function SignIn() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [askCode, setAskCode] = useState(false);
+  const [code, setCode] = useState("");
+
+  const explain = (e: unknown) =>
+    e instanceof Error && !/network request failed/i.test(e.message)
+      ? e.message
+      : "Could not reach the backup. Check the internet connection and try again.";
 
   const submit = async () => {
     if (!email.trim() || !password) {
@@ -137,18 +144,67 @@ function SignIn() {
     setBusy(true);
     setError(null);
     try {
-      await sync.signIn(email, password);
+      const result = await sync.signIn(email, password);
       setPassword("");
+      if (result === "needs_code") setAskCode(true);
     } catch (e) {
-      setError(
-        e instanceof Error && !/network request failed/i.test(e.message)
-          ? e.message
-          : "Could not reach the backup. Check the internet connection and try again.",
-      );
+      setError(explain(e));
     } finally {
       setBusy(false);
     }
   };
+
+  const submitCode = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await sync.verifyCode(code);
+      setAskCode(false);
+      setCode("");
+    } catch (e) {
+      setError(explain(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (askCode) {
+    return (
+      <Card style={styles.group}>
+        <Text variant="heading">Enter your code</Text>
+        <Text tone="secondary">
+          This account has two-step sign-in. Open your authenticator app and type the 6-digit code
+          for Sammy&apos;s Boutique.
+        </Text>
+        <TextField
+          label="6-digit code"
+          value={code}
+          onChangeText={(t) => setCode(t.replace(/\D/g, "").slice(0, 6))}
+          keyboardType="number-pad"
+          autoComplete="one-time-code"
+          textContentType="oneTimeCode"
+          maxLength={6}
+          error={error ?? undefined}
+          onSubmitEditing={submitCode}
+        />
+        <Button
+          label={busy ? "Checking…" : "Sign in"}
+          disabled={busy || code.length !== 6}
+          onPress={submitCode}
+        />
+        <Button
+          label="Back"
+          variant="ghost"
+          onPress={() => {
+            sync.cancelCode();
+            setAskCode(false);
+            setCode("");
+            setError(null);
+          }}
+        />
+      </Card>
+    );
+  }
 
   return (
     <Card style={styles.group}>
