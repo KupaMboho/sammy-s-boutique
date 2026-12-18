@@ -34,9 +34,16 @@ export function LockProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    hasPin().then((exists) => {
-      if (!cancelled) setStatus(exists ? "locked" : "setup");
-    });
+    hasPin().then(
+      (exists) => {
+        if (!cancelled) setStatus(exists ? "locked" : "setup");
+      },
+      // Secure storage unreadable: fail closed. The unlock screen says it
+      // couldn't check the PIN, rather than a blank screen forever.
+      () => {
+        if (!cancelled) setStatus("locked");
+      },
+    );
     return () => {
       cancelled = true;
     };

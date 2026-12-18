@@ -112,8 +112,12 @@ export default function ExpenseScreen() {
           label="Delete expense"
           variant="ghost"
           onPress={async () => {
-            await deleteExpense(repo, writeContext(), id);
-            router.back();
+            try {
+              await deleteExpense(repo, writeContext(), id);
+              router.back();
+            } catch (e) {
+              setSaveError(e instanceof Error ? e.message : String(e));
+            }
           }}
         />
       ) : null}

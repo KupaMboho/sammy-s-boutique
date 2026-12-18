@@ -221,8 +221,12 @@ export default function ProductScreen() {
           label={product.isActive ? "Stop selling this product" : "Sell this product again"}
           variant="ghost"
           onPress={async () => {
-            await setProductActive(repo, writeContext(), product.id, !product.isActive);
-            router.back();
+            try {
+              await setProductActive(repo, writeContext(), product.id, !product.isActive);
+              router.back();
+            } catch (e) {
+              setSaveError(e instanceof Error ? e.message : String(e));
+            }
           }}
         />
       ) : null}

@@ -45,7 +45,7 @@ export function SetPinScreen() {
         setError("Couldn't save your PIN. Please try again.");
         return;
       }
-      if (await biometricsAvailable()) setOfferBiometrics(true);
+      if (await biometricsAvailable().catch(() => false)) setOfferBiometrics(true);
       else pinCreated();
     } else {
       setFirst(null);
@@ -66,7 +66,8 @@ export function SetPinScreen() {
             label="Yes, use fingerprint"
             size="large"
             onPress={async () => {
-              await setBiometricsEnabled(true);
+              // The PIN is saved either way; a failure here only means no fingerprint.
+              await setBiometricsEnabled(true).catch(() => undefined);
               pinCreated();
             }}
           />
@@ -134,9 +135,17 @@ export function UnlockScreen() {
     setEntry(next);
     if (next.length < PIN_LENGTH) return;
     setChecking(true);
-    const result = await tryUnlock(next);
-    setChecking(false);
-    setEntry("");
+    let result: Awaited<ReturnType<typeof tryUnlock>>;
+    try {
+      result = await tryUnlock(next);
+    } catch {
+      // Never leave the pad disabled: say so and let her try again.
+      setMessage("Couldn't check your PIN. Please try again.");
+      return;
+    } finally {
+      setChecking(false);
+      setEntry("");
+    }
     if (result.ok) {
       unlock();
       return;
