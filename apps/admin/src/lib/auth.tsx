@@ -2,6 +2,7 @@ import type { Session } from "@supabase/supabase-js";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, createContext, useContext, useEffect, useState } from "react";
 import { type Membership, readMembership } from "./membership";
+import { readAssurance } from "./mfa";
 import { supabase } from "./supabase";
 
 interface AuthState {
@@ -15,6 +16,11 @@ interface AuthState {
   /** Arrived from an invite or reset email: choose a password first. */
   readonly mustSetPassword: boolean;
   readonly passwordSet: () => void;
+  /** Two-step sign-in is on and this session has not given its code yet. */
+  readonly needsCode: boolean;
+  /** The verified authenticator, when two-step sign-in is on. */
+  readonly factorId: string | null;
+  readonly assuranceError: Error | null;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -51,15 +57,25 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
     },
   });
 
+  // Keyed by the access token: giving a code issues a new one, so this re-reads.
+  const assurance = useQuery({
+    queryKey: ["assurance", session?.access_token ?? null],
+    enabled: userId !== null,
+    queryFn: readAssurance,
+  });
+
   const result = member.data;
   const value: AuthState = {
     session,
-    loading: loading || (userId !== null && member.isPending),
+    loading: loading || (userId !== null && (member.isPending || assurance.isPending)),
     membership: result?.kind === "member" ? result.membership : null,
     noAccess: result?.kind === "no_access",
     membershipError: member.error,
     mustSetPassword,
     passwordSet: () => setMustSetPassword(false),
+    needsCode: assurance.data?.needsCode ?? false,
+    factorId: assurance.data?.factorId ?? null,
+    assuranceError: assurance.error,
   };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

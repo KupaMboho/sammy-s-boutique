@@ -3,6 +3,7 @@ import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { CenteredCard, Login } from "./components/Login";
+import { CodeStep } from "./components/CodeStep";
 import { SetPassword } from "./components/SetPassword";
 import { Button, ErrorNote, Loading } from "./components/ui";
 import "@fontsource/playfair-display/400.css";
@@ -25,21 +26,32 @@ function App() {
   if (!isConfigured) {
     return (
       <CenteredCard title="Sammy's Boutique" subtitle="Admin">
-        <ErrorNote error={new Error("This site is missing its Supabase settings (VITE_SUPABASE_URL and VITE_SUPABASE_KEY).")} />
+        <ErrorNote
+          error={
+            new Error(
+              "This site is missing its Supabase settings (VITE_SUPABASE_URL and VITE_SUPABASE_KEY).",
+            )
+          }
+        />
       </CenteredCard>
     );
   }
   if (auth.loading) return <Loading />;
   if (!auth.session) return <Login />;
+  // Before anything else: with two-step sign-in on, the server shows nothing until the code.
+  if (auth.needsCode && auth.factorId) return <CodeStep factorId={auth.factorId} />;
   if (auth.mustSetPassword) return <SetPassword />;
-  if (auth.membershipError || auth.noAccess) {
+  if (auth.assuranceError || auth.membershipError || auth.noAccess) {
     return (
       <CenteredCard title="Sammy's Boutique" subtitle="Admin">
         <div className="space-y-4">
           <ErrorNote
             error={
+              auth.assuranceError ??
               auth.membershipError ??
-              new Error("This login is not active for the shop. Ask the owner to switch you back on.")
+              new Error(
+                "This login is not active for the shop. Ask the owner to switch you back on.",
+              )
             }
           />
           <Button

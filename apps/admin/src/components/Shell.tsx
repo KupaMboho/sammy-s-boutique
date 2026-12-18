@@ -102,7 +102,7 @@ export function Shell() {
             </p>
             <Link to="/account" onClick={close} className={`${NAV_LINK} mt-1`} activeProps={NAV_ACTIVE}>
               <KeyRound aria-hidden="true" size={20} strokeWidth={1.75} />
-              My password
+              My sign-in
             </Link>
             <button
               type="button"

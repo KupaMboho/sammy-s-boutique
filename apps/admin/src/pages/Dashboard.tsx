@@ -68,7 +68,7 @@ const CATEGORY_ICON: Record<CategoryKey, LucideIcon> = {
 const SELLING_DAYS = 35;
 
 export function Dashboard() {
-  const { membership } = useAuth();
+  const { membership, factorId } = useAuth();
   const [kind, setKind] = useState<PeriodKind>("month");
   const period = usePeriod(kind);
   const { rows, isLoading, error } = useBusinessRows();
@@ -86,10 +86,21 @@ export function Dashboard() {
     const prev = buildReport(reportInputFromRows(rows, prevPeriod), prevPeriod);
     // A single day has no line to draw: show the last week instead.
     const trendPeriod = period.from === period.to ? makePeriod(addDays(today, -6), today) : period;
-    const trend = trendPeriod === period ? report : buildReport(reportInputFromRows(rows, trendPeriod), trendPeriod);
+    const trend =
+      trendPeriod === period
+        ? report
+        : buildReport(reportInputFromRows(rows, trendPeriod), trendPeriod);
     const daysPeriod = makePeriod(addDays(today, -(SELLING_DAYS - 1)), today);
     const daysReport = buildReport(reportInputFromRows(rows, daysPeriod), daysPeriod);
-    return { report, prev, prevPeriod, trend, trendPeriod, daysReport, owed: outstandingFromRows(rows) };
+    return {
+      report,
+      prev,
+      prevPeriod,
+      trend,
+      trendPeriod,
+      daysReport,
+      owed: outstandingFromRows(rows),
+    };
   }, [rows, period, today]);
 
   const lowStock = useMemo(() => {
@@ -115,7 +126,12 @@ export function Dashboard() {
     };
   }, [categories.data, products.data]);
 
-  const vsLabel = kind === "today" ? "vs yesterday" : kind === "week" ? "vs last week" : "vs same days last month";
+  const vsLabel =
+    kind === "today"
+      ? "vs yesterday"
+      : kind === "week"
+        ? "vs last week"
+        : "vs same days last month";
 
   return (
     <>
@@ -125,11 +141,23 @@ export function Dashboard() {
           <h1 className="font-display text-4xl font-semibold text-ink sm:text-5xl">
             {shop?.business_name ?? "Sammy's Boutique"}
           </h1>
-          <p className="mt-2 text-sm text-muted">Here's how the boutique is doing. Sales made offline show after the phone backs up.</p>
+          <p className="mt-2 text-sm text-muted">
+            Here's how the boutique is doing. Sales made offline show after the phone backs up.
+          </p>
         </div>
         <PeriodPicker value={kind} onChange={setKind} />
       </header>
 
+      {membership?.role === "owner" && !factorId && (
+        <p className="mb-6 rounded-2xl bg-info-bg p-4 text-sm text-info-fg">
+          Protect the business account: turn on two-step sign-in under{" "}
+          <Link to="/account" className="font-semibold underline">
+            My sign-in
+          </Link>
+          . A stolen password then isn&apos;t enough to get in. Update the phone app to 0.1.2 or
+          newer first.
+        </p>
+      )}
       {error && <ErrorNote error={error} />}
       {isLoading && <Loading what="Loading the business" />}
       {view && (
@@ -161,9 +189,13 @@ export function Dashboard() {
                 <Kpi
                   icon={Percent}
                   label="Margin"
-                  value={view.report.marginBp === null ? "—" : formatPercentBp(view.report.marginBp)}
+                  value={
+                    view.report.marginBp === null ? "—" : formatPercentBp(view.report.marginBp)
+                  }
                   note={
-                    view.prev.marginBp === null ? "nothing to compare yet" : `was ${formatPercentBp(view.prev.marginBp)}`
+                    view.prev.marginBp === null
+                      ? "nothing to compare yet"
+                      : `was ${formatPercentBp(view.prev.marginBp)}`
                   }
                 />
               </>
@@ -176,7 +208,12 @@ export function Dashboard() {
                   change={changeBp(view.report.averageSaleCents, view.prev.averageSaleCents)}
                   note={vsLabel}
                 />
-                <Kpi icon={RotateCcw} label="Refunds" value={usd(view.report.refundsCents)} note={vsLabel} />
+                <Kpi
+                  icon={RotateCcw}
+                  label="Refunds"
+                  value={usd(view.report.refundsCents)}
+                  note={vsLabel}
+                />
               </>
             )}
             <Kpi
@@ -190,8 +227,8 @@ export function Dashboard() {
           {showCosts && view.report.estimatedCostUnits + view.report.unknownCostUnits > 0 && (
             <p className="flex items-center gap-2 rounded-2xl bg-warning-bg p-3 text-sm text-warning-fg">
               <AlertTriangle aria-hidden="true" size={18} />
-              Profit is an estimate: {view.report.estimatedCostUnits} units used the supplier list cost and{" "}
-              {view.report.unknownCostUnits} had no cost yet.
+              Profit is an estimate: {view.report.estimatedCostUnits} units used the supplier list
+              cost and {view.report.unknownCostUnits} had no cost yet.
             </p>
           )}
 
@@ -201,7 +238,9 @@ export function Dashboard() {
               className="xl:col-span-5"
               action={
                 <div className="text-right">
-                  <p className="text-2xl font-semibold text-ink tabular-nums">{usd(view.trend.revenueCents)}</p>
+                  <p className="text-2xl font-semibold text-ink tabular-nums">
+                    {usd(view.trend.revenueCents)}
+                  </p>
                   <p className="text-xs text-muted">{formatPeriod(view.trendPeriod)}</p>
                 </div>
               }
@@ -220,7 +259,9 @@ export function Dashboard() {
               ) : (
                 <PaymentRing
                   mix={view.report.paymentMix}
-                  totalCents={addCents(...view.report.paymentMix.map((m) => Math.max(0, m.amountCents)))}
+                  totalCents={addCents(
+                    ...view.report.paymentMix.map((m) => Math.max(0, m.amountCents)),
+                  )}
                 />
               )}
             </Card>
@@ -269,12 +310,18 @@ export function Dashboard() {
                           <Icon aria-hidden="true" size={22} strokeWidth={1.75} />
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-semibold text-ink">{p.name}</span>
+                          <span className="block truncate text-sm font-semibold text-ink">
+                            {p.name}
+                          </span>
                           <span className="text-xs text-muted">{p.categoryName}</span>
                         </span>
                         <span className="text-right">
-                          <span className="block text-sm font-semibold text-ink tabular-nums">{p.units} sold</span>
-                          <span className="text-xs text-muted tabular-nums">{usd(p.revenueCents)}</span>
+                          <span className="block text-sm font-semibold text-ink tabular-nums">
+                            {p.units} sold
+                          </span>
+                          <span className="text-xs text-muted tabular-nums">
+                            {usd(p.revenueCents)}
+                          </span>
                         </span>
                       </li>
                     );
@@ -299,13 +346,20 @@ export function Dashboard() {
               </span>
               <div>
                 <p className="font-display text-xl">
-                  {view.report.salesCount === 0 ? "Ready when you are" : `${view.report.salesCount} sales so far`}
+                  {view.report.salesCount === 0
+                    ? "Ready when you are"
+                    : `${view.report.salesCount} sales so far`}
                 </p>
                 <p className="text-sm text-side-muted">Here is what needs you next.</p>
               </div>
             </div>
             <div className="grid flex-1 gap-3 sm:grid-cols-3">
-              <ActionLink to="/stock" icon={Package} title={`${lowStock} running low`} text="Plan the next order" />
+              <ActionLink
+                to="/stock"
+                icon={Package}
+                title={`${lowStock} running low`}
+                text="Plan the next order"
+              />
               <ActionLink
                 to="/customers"
                 icon={HandCoins}
@@ -328,9 +382,18 @@ export function Dashboard() {
   );
 }
 
-function GrowthPill({ report, prev, kind }: { readonly report: Report; readonly prev: Report; readonly kind: PeriodKind }) {
+function GrowthPill({
+  report,
+  prev,
+  kind,
+}: {
+  readonly report: Report;
+  readonly prev: Report;
+  readonly kind: PeriodKind;
+}) {
   const bp = changeBp(report.revenueCents, prev.revenueCents);
-  const when = kind === "today" ? "on yesterday" : kind === "week" ? "on last week" : "on last month";
+  const when =
+    kind === "today" ? "on yesterday" : kind === "week" ? "on last week" : "on last month";
   return (
     <p className="mx-auto mt-3 flex w-fit items-center gap-2 rounded-full bg-page px-4 py-2 text-sm text-ink">
       {bp !== null && bp < 0 ? (
@@ -351,7 +414,8 @@ function SellingDaysBody({ report }: { readonly report: Report }) {
   const days = report.daily.map((d) => ({
     date: d.date,
     revenueCents: d.revenueCents,
-    level: d.revenueCents <= 0 || best === 0 ? 0 : Math.max(1, Math.ceil((4 * d.revenueCents) / best)),
+    level:
+      d.revenueCents <= 0 || best === 0 ? 0 : Math.max(1, Math.ceil((4 * d.revenueCents) / best)),
   }));
   const sold = days.filter((d) => d.revenueCents > 0).length;
   return (
@@ -383,10 +447,14 @@ function CategoryBars({ report, prev }: { readonly report: Report; readonly prev
           <div className="mt-1 h-2.5 rounded-full bg-page" aria-hidden="true">
             <div
               className="h-2.5 rounded-full bg-primary"
-              style={{ width: `${Math.max(4, Math.round((100 * Math.max(0, c.revenueCents)) / top))}%` }}
+              style={{
+                width: `${Math.max(4, Math.round((100 * Math.max(0, c.revenueCents)) / top))}%`,
+              }}
             />
           </div>
-          <p className="mt-1 text-xs text-muted">{c.units} {c.units === 1 ? "unit" : "units"}</p>
+          <p className="mt-1 text-xs text-muted">
+            {c.units} {c.units === 1 ? "unit" : "units"}
+          </p>
         </li>
       ))}
     </ul>
@@ -408,7 +476,10 @@ function ActionLink({
 }) {
   if (!show) return null;
   return (
-    <Link to={to} className="flex min-h-12 items-center gap-3 rounded-xl px-3 py-2 hover:bg-side-raised">
+    <Link
+      to={to}
+      className="flex min-h-12 items-center gap-3 rounded-xl px-3 py-2 hover:bg-side-raised"
+    >
       <Icon aria-hidden="true" size={26} strokeWidth={1.5} className="shrink-0" />
       <span>
         <span className="block font-semibold">{title}</span>

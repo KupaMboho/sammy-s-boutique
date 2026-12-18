@@ -1,5 +1,6 @@
 import { PASSWORD_HINT, passwordProblem } from "@sammys/core";
 import { type FormEvent, useState } from "react";
+import { TwoStep } from "../components/TwoStep";
 import { Button, Card, ErrorNote, Field, PageHeader, TextInput } from "../components/ui";
 import { supabase } from "../lib/supabase";
 
@@ -32,7 +33,7 @@ export function Account() {
 
   return (
     <>
-      <PageHeader title="My password" />
+      <PageHeader title="My sign-in" />
       <Card className="max-w-md">
         <form onSubmit={submit} className="space-y-4">
           <Field label="New password" hint={PASSWORD_HINT}>
@@ -62,6 +63,9 @@ export function Account() {
           </Button>
         </form>
       </Card>
+      <div className="mt-6">
+        <TwoStep />
+      </div>
     </>
   );
 }
