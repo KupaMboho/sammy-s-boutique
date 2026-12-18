@@ -64,9 +64,12 @@ export function allocateProportionally(
   return result;
 }
 
-/** "10%" → 1000 basis points; "12.5" → 1250. Null when not a valid 0–100 percentage. */
+/**
+ * "10%" → 1000 basis points; "12.5" or "12,5" → 1250 (Android's decimal keypad
+ * types a comma on some region settings). Null when not a valid 0–100 percentage.
+ */
 export function parsePercent(input: string): number | null {
-  const trimmed = input.trim().replace(/%$/, "").trim();
+  const trimmed = input.trim().replace(/%$/, "").trim().replace(",", ".");
   if (!/^\d{1,3}(\.\d{1,2})?$/.test(trimmed)) return null;
   const [whole = "0", fraction = ""] = trimmed.split(".");
   const bp = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));

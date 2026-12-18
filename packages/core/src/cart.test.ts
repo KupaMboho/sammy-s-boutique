@@ -78,6 +78,8 @@ describe("discounts", () => {
   it("parses percentages", () => {
     expect(parsePercent("10")).toBe(1000);
     expect(parsePercent("12.5%")).toBe(1250);
+    expect(parsePercent("12,5")).toBe(1250);
+    expect(parsePercent("7,25%")).toBe(725);
     expect(parsePercent(" 100 ")).toBe(10_000);
     expect(parsePercent("100.01")).toBe(null);
     expect(parsePercent("-5")).toBe(null);
