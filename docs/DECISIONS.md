@@ -333,3 +333,33 @@ server. That is acceptable for staff the owner trusts with her phone; a supervis
 device would need their own login on it (later). Vercel's free Hobby plan is for non-commercial use;
 if that becomes a problem, Cloudflare Pages hosts the same files for free. The website shows only what
 has synced: sales made offline appear when the device next backs up.
+
+## ADR-019: Security hardening after the December 2026 review
+
+**Context.** A review of the website, the app and the hosted project (2026-12-19) found sign-ups
+still open on the hosted project (the `enable_signup = false` in `config.toml` had never been
+pushed), no browser security headers on the website, a 6-character password minimum, a PIN lockout
+capped at 5 minutes, app data included in Android cloud backups, and a staff-login password reset
+that trusted whichever login a staff row pointed at.
+
+**Decision.**
+- **Auth settings** (`supabase/config.toml`, pushed with `config push`): sign-ups off; passwords at
+  least 8 characters with letters and digits. The rest of the file now matches the hosted project
+  (site URL, email confirmations, TOTP enabled), so a push never weakens a setting made in the
+  dashboard. Preview with `supabase config diff` before every push.
+- **One password rule** in core (`passwordProblem`), used by every website password form and
+  repeated in the `staff-login` function, so people see the rule before the server refuses.
+- **Website headers** (`apps/admin/vercel.json`): a Content-Security-Policy allowing only the site's
+  own scripts and the Supabase API, `frame-ancestors 'none'` and `X-Frame-Options: DENY`, `nosniff`,
+  a strict referrer policy and a Permissions-Policy. Styles allow `'unsafe-inline'` because printed
+  receipts and reports use inline `<style>` in a srcdoc frame.
+- **`staff-login`** stamps the logins it creates with `app_metadata.business_id` (not user-editable)
+  and resets a password only for a login stamped with the caller's business.
+- **PIN lockout** grows 30 s, 1 min, 5 min, 15 min, then 1 hour per wrong try (was capped at 5 min).
+- **Android backup off** (`allowBackup: false`): Supabase sync is the backup; the local database no
+  longer goes to Google Drive.
+
+**Consequences.** Existing passwords keep working; the new rule applies when one is set. Supervisors
+can still read cost columns through the API (products, sale lines, stock movements) and the phone
+still acts as the owner on the server; both wait for the supervisor permissions (OQ19) and per-person
+PINs (ADR-018 stage 3). Screenshot blocking would need `expo-screen-capture` (not added).
