@@ -363,3 +363,28 @@ that trusted whichever login a staff row pointed at.
 can still read cost columns through the API (products, sale lines, stock movements) and the phone
 still acts as the owner on the server; both wait for the supervisor permissions (OQ19) and per-person
 PINs (ADR-018 stage 3). Screenshot blocking would need `expo-screen-capture` (not added).
+
+## ADR-020: Two-step sign-in (authenticator codes), enforced by the server
+
+**Context.** The owner's login controls the whole business, and passwords leak. Supabase Auth's
+authenticator-app codes (TOTP) are free. A code screen on the website alone would protect nothing:
+the same password works against the API directly. The phone also signs in as the owner.
+
+**Decision** (approved 2026-12-19: full scope, optional for everyone).
+- **Server:** a restrictive policy on every synced table (`…_mfa_enforcement.sql`) refuses any
+  session below `aal2` for a person who has a verified authenticator. People without one are
+  unaffected. The check is `private.mfa_satisfied()`, a security-definer helper because API roles
+  cannot read `auth.mfa_factors`; it only looks at the caller's own factors.
+- **Website:** turn it on or off under "My sign-in" (QR code plus a typed key, confirmed by the
+  first code); after the password, a code screen comes before anything else. The owner sees a
+  reminder on the dashboard until it is on. Turning it off needs a session that gave a code.
+- **Phone:** the backup sign-in asks for the code when the account has one (`signInStep` then
+  `verifyTotpCode` in `@sammys/sync`, plain HTTPS as before). The code is asked once per sign-in, not
+  at every unlock; the PIN still guards the app. A saved login is refreshed at start-up, and a
+  refresh that comes back password-only for an account with codes on signs the device out with a
+  plain message, instead of leaving backups failing quietly.
+
+**Consequences.** Devices on app 0.1.1 or older cannot give a code: if the owner turns codes on
+first, their backups stop until updated. The website and the reminder say to update to 0.1.2 first.
+A lost authenticator is recovered by the Supabase dashboard (Authentication → the user → remove the
+factor); there are no recovery codes in v1.
