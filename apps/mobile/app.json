@@ -4,7 +4,7 @@
     "slug": "sammys-boutique",
     "owner": "prettyboy_worldwide",
     "scheme": "sammysboutique",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "orientation": "default",
     "userInterfaceStyle": "light",
     "icon": "./assets/icon.png",
@@ -15,7 +15,7 @@
     },
     "android": {
       "package": "com.sammyboutique.pos",
-      "versionCode": 1,
+      "versionCode": 2,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#D6246E"
