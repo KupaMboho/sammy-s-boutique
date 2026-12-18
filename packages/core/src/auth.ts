@@ -31,6 +31,20 @@ function assertPinFormat(pin: string): void {
   }
 }
 
+/** Returns `length` cryptographically secure random bytes. */
+export type RandomBytesSource = (length: number) => ArrayLike<number>;
+
+/**
+ * Gives bcrypt a secure random source for salts. bcryptjs looks for Node's crypto
+ * or `self.crypto.getRandomValues`; Hermes on a release Android build has neither,
+ * so `hashPin` threw and PIN setup silently did nothing. The app passes the
+ * platform CSPRNG (expo-crypto) here before any PIN is hashed. Used only when the
+ * built-in sources are missing, so Node/Vitest keep using `crypto.randomBytes`.
+ */
+export function setPinRandomSource(source: RandomBytesSource): void {
+  bcrypt.setRandomFallback((length: number) => Array.from(source(length)));
+}
+
 /** Hashes a PIN for storage in the device's secure store. Never store or transmit the raw PIN. */
 export function hashPin(pin: string): string {
   assertPinFormat(pin);

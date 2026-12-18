@@ -36,7 +36,15 @@ export function SetPinScreen() {
       setEntry("");
       setError(null);
     } else if (next === first) {
-      await setPin(next);
+      try {
+        await setPin(next);
+      } catch {
+        // Never silently stall on the PIN pad: say so and let her try again.
+        setFirst(null);
+        setEntry("");
+        setError("Couldn't save your PIN. Please try again.");
+        return;
+      }
       if (await biometricsAvailable()) setOfferBiometrics(true);
       else pinCreated();
     } else {

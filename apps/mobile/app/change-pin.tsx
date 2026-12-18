@@ -40,7 +40,13 @@ export default function ChangePinScreen() {
       setStep("confirm");
     } else if (step === "confirm") {
       if (next === fresh) {
-        await setPin(next);
+        try {
+          await setPin(next);
+        } catch {
+          setError("Couldn't save your new PIN. Your old PIN still works.");
+          setStep("new");
+          return;
+        }
         setStep("done");
       } else {
         setError("The new PINs didn't match. Start again.");

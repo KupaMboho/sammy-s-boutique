@@ -1,5 +1,16 @@
-import { PIN_MAX_ATTEMPTS, hashPin, needsRehash, pinLockoutMs, verifyPin } from "@sammys/core";
+import {
+  PIN_MAX_ATTEMPTS,
+  hashPin,
+  needsRehash,
+  pinLockoutMs,
+  setPinRandomSource,
+  verifyPin,
+} from "@sammys/core";
+import { getRandomBytes } from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
+
+// Hermes has no Web Crypto, so bcrypt needs the platform CSPRNG for salts.
+setPinRandomSource(getRandomBytes);
 
 /**
  * The app-lock PIN (rule 8). The bcrypt hash and the failed-attempt counter live
