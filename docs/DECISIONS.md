@@ -388,3 +388,34 @@ the same password works against the API directly. The phone also signs in as the
 first, their backups stop until updated. The website and the reminder say to update to 0.1.2 first.
 A lost authenticator is recovered by the Supabase dashboard (Authentication → the user → remove the
 factor); there are no recovery codes in v1.
+
+## ADR-021: Product pictures
+
+**Context.** Sammy asked for a picture on each item card. Photos are taken on the phone and should
+also be manageable from the website; both devices must show the same picture, offline too. Rows sync
+as JSON, which is no place for image bytes.
+
+**Decision** (approved 2026-12-19: phone and website, Supabase Storage, coloured initial tile).
+- **Name, not bytes, in the row.** `products.image_id` holds `<uuid>.jpg` and syncs like any column
+  (device schema v6; server check constraint). A new photo always gets a new name, so a picture never
+  changes once written: no overwrite, no cache busting, no conflict beyond the row's usual
+  last-write-wins.
+- **Bytes in a private Storage bucket** `product-images`, one folder per business
+  (`<business id>/<name>`), 1 MB cap, JPEG/PNG/WebP only. Read: anyone in the business (with the
+  two-step check of ADR-020). Add: owner and manager, the same people who may edit products. No
+  update or delete through the API. Old pictures stay (about 60 KB each); tidy-up later if needed.
+- **Small pictures.** Both the phone and the website crop square and shrink to a 600 px JPEG before
+  upload.
+- **Phone.** `expo-image-picker` (camera or gallery, square crop) and `expo-image-manipulator`
+  (resize), both Expo SDK modules (approved). Files live in the app's documents folder. A new photo
+  is queued in the local-only `_image_uploads` table; after each sync, queued pictures upload and
+  pictures the products use but the phone lacks download (20 per cycle). Failures wait for the next
+  sync. Old phones ignore the new column (pulled rows keep only local columns).
+- **Website.** Upload from the product dialog; thumbnails through one-hour signed links. The CSP
+  allows images from the Supabase project.
+- **No picture** shows the product's first letter on one of five soft colours picked from its name
+  (`initialTile` in `@sammys/ui`, contrast-tested), the same on both.
+
+**Consequences.** A photo taken offline shows on the phone at once and reaches the website after the
+next backup; until then the website shows the tile and says so. Removing a picture clears the row
+but keeps the file. Supervisors and cashiers see pictures but cannot add them.
