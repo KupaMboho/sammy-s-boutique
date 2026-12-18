@@ -39,8 +39,8 @@ replaced by a guess. Tick and date an item when it is answered.
 
 ## Technical
 
-- [ ] **OQ9 — EAS project.** Needs `eas init` under the Gladman Expo account (`gladman-creative-designs`)
-      to get Sammy's own project id before the first APK build. EBC's id was removed (ADR-002).
+- [x] **OQ9 — EAS project.** Answered 2026-12-18: created as `@prettyboy_worldwide/sammys-boutique`
+      (the Gladman Expo account was not reachable from this login). It can be transferred later.
 - [ ] **OQ10 — Android package id.** Set to `com.sammyboutique.pos` as instructed (no "s" after
       "sammy", unlike the slug `sammys-boutique`). Permanent once on the Play Store; confirm the spelling
       before the first release build.
