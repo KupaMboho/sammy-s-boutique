@@ -1,3 +1,4 @@
+import { PASSWORD_HINT, passwordProblem } from "@sammys/core";
 import { type FormEvent, useState } from "react";
 import { Button, Card, ErrorNote, Field, PageHeader, TextInput } from "../components/ui";
 import { supabase } from "../lib/supabase";
@@ -13,12 +14,16 @@ export function Account() {
   async function submit(event: FormEvent) {
     event.preventDefault();
     setDone(false);
-    if (password.length < 8) return setError(new Error("Use at least 8 characters."));
+    const problem = passwordProblem(password);
+    if (problem) return setError(new Error(problem));
     if (password !== again) return setError(new Error("The two passwords are different."));
     setBusy(true);
     const { error: e } = await supabase.auth.updateUser({ password });
     setBusy(false);
-    if (e) return setError(new Error("Could not change the password. Sign out and in again, then retry."));
+    if (e)
+      return setError(
+        new Error("Could not change the password. Sign out and in again, then retry."),
+      );
     setError(null);
     setPassword("");
     setAgain("");
@@ -30,11 +35,21 @@ export function Account() {
       <PageHeader title="My password" />
       <Card className="max-w-md">
         <form onSubmit={submit} className="space-y-4">
-          <Field label="New password" hint="At least 8 characters">
-            <TextInput type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <Field label="New password" hint={PASSWORD_HINT}>
+            <TextInput
+              type="password"
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
           </Field>
           <Field label="Type it again">
-            <TextInput type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
+            <TextInput
+              type="password"
+              autoComplete="new-password"
+              value={again}
+              onChange={(e) => setAgain(e.target.value)}
+            />
           </Field>
           {error && <ErrorNote error={error} />}
           {done && (

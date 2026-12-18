@@ -1,4 +1,11 @@
-import { OWNER_STAFF_ID, ROLES, ROLE_LABELS, type Role } from "@sammys/core";
+import {
+  OWNER_STAFF_ID,
+  PASSWORD_HINT,
+  ROLES,
+  ROLE_LABELS,
+  type Role,
+  passwordProblem,
+} from "@sammys/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import {
@@ -44,7 +51,10 @@ export function Staff() {
   }
   const rows = (staff.data ?? [])
     .filter(isLive)
-    .sort((a, b) => b.is_active - a.is_active || ORDER[a.role] - ORDER[b.role] || a.name.localeCompare(b.name));
+    .sort(
+      (a, b) =>
+        b.is_active - a.is_active || ORDER[a.role] - ORDER[b.role] || a.name.localeCompare(b.name),
+    );
 
   return (
     <>
@@ -56,7 +66,9 @@ export function Staff() {
       <Card className="mb-6">
         <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
           <li>Managers see costs, edit products, purchases, expenses and reports.</li>
-          <li>Supervisors sell, count stock and look after customers. They do not see costs or profit.</li>
+          <li>
+            Supervisors sell, count stock and look after customers. They do not see costs or profit.
+          </li>
           <li>Only the owner changes settings, the exchange rate and staff.</li>
           <li>On the phone and tablet each person picks their name and enters their own PIN.</li>
         </ul>
@@ -68,11 +80,20 @@ export function Staff() {
         (rows.length === 0 ? (
           <Empty>No staff yet. The owner appears once the phone has synced.</Empty>
         ) : (
-          <Table head={[{ label: "Name" }, { label: "Role" }, { label: "Email" }, { label: "Website login" }, { label: "" }]}>
+          <Table
+            head={[
+              { label: "Name" },
+              { label: "Role" },
+              { label: "Email" },
+              { label: "Website login" },
+              { label: "" },
+            ]}
+          >
             {rows.map((s) => (
               <tr key={s.id} className="hover:bg-surface">
                 <td className={td}>
-                  <span className="text-ink">{s.name}</span> {s.is_active === 0 && <Badge>Switched off</Badge>}
+                  <span className="text-ink">{s.name}</span>{" "}
+                  {s.is_active === 0 && <Badge>Switched off</Badge>}
                 </td>
                 <td className={td}>{ROLE_LABELS[s.role]}</td>
                 <td className={td}>{s.email ?? "—"}</td>
@@ -85,10 +106,18 @@ export function Staff() {
                   </Button>
                   {s.id !== OWNER_STAFF_ID && s.role !== "owner" && (
                     <>
-                      <Button kind="quiet" disabled={s.is_active === 0} onClick={() => setLoginFor(s)}>
+                      <Button
+                        kind="quiet"
+                        disabled={s.is_active === 0}
+                        onClick={() => setLoginFor(s)}
+                      >
                         {s.user_id ? "New password" : "Give login"}
                       </Button>
-                      <Button kind="quiet" disabled={toggle.isPending} onClick={() => toggle.mutate(s)}>
+                      <Button
+                        kind="quiet"
+                        disabled={toggle.isPending}
+                        onClick={() => toggle.mutate(s)}
+                      >
                         {s.is_active === 1 ? "Switch off" : "Switch on"}
                       </Button>
                     </>
@@ -98,13 +127,21 @@ export function Staff() {
             ))}
           </Table>
         ))}
-      {editing && <StaffDialog member={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
+      {editing && (
+        <StaffDialog member={editing === "new" ? null : editing} onClose={() => setEditing(null)} />
+      )}
       {loginFor && <LoginDialog member={loginFor} onClose={() => setLoginFor(null)} />}
     </>
   );
 }
 
-function StaffDialog({ member, onClose }: { readonly member: StaffRow | null; readonly onClose: () => void }) {
+function StaffDialog({
+  member,
+  onClose,
+}: {
+  readonly member: StaffRow | null;
+  readonly onClose: () => void;
+}) {
   const isOwner = member?.role === "owner";
   const [name, setName] = useState(member?.name ?? "");
   const [role, setRole] = useState<Role>(member?.role ?? "supervisor");
@@ -129,7 +166,11 @@ function StaffDialog({ member, onClose }: { readonly member: StaffRow | null; re
   }
 
   return (
-    <Modal open onOpenChange={(o) => !o && onClose()} title={member ? `Edit ${member.name}` : "Add staff member"}>
+    <Modal
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={member ? `Edit ${member.name}` : "Add staff member"}
+    >
       <form onSubmit={submit} className="space-y-4">
         <Field label="Name" hint="As it shows on the phone's sign-in screen">
           <TextInput value={name} onChange={(e) => setName(e.target.value)} />
@@ -143,7 +184,10 @@ function StaffDialog({ member, onClose }: { readonly member: StaffRow | null; re
             ))}
           </Select>
         </Field>
-        <Field label="Email (for a website login)" hint="Leave empty if they only use the phone or tablet">
+        <Field
+          label="Email (for a website login)"
+          hint="Leave empty if they only use the phone or tablet"
+        >
           <TextInput type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         </Field>
         {(error || save.error) && <ErrorNote error={save.error ?? new Error(error ?? "")} />}
@@ -160,10 +204,17 @@ function StaffDialog({ member, onClose }: { readonly member: StaffRow | null; re
   );
 }
 
-function LoginDialog({ member, onClose }: { readonly member: StaffRow; readonly onClose: () => void }) {
+function LoginDialog({
+  member,
+  onClose,
+}: {
+  readonly member: StaffRow;
+  readonly onClose: () => void;
+}) {
   const client = useQueryClient();
   const [password, setPassword] = useState("");
   const action = member.user_id ? "set_password" : "create";
+  const problem = password === "" ? null : passwordProblem(password);
   const run = useMutation({
     mutationFn: () => staffLogin(action, member.id, password),
     onSuccess: () => client.invalidateQueries({ queryKey: ["table", "staff"] }),
@@ -173,13 +224,16 @@ function LoginDialog({ member, onClose }: { readonly member: StaffRow; readonly 
     <Modal
       open
       onOpenChange={(o) => !o && onClose()}
-      title={action === "create" ? `Website login for ${member.name}` : `New password for ${member.name}`}
+      title={
+        action === "create" ? `Website login for ${member.name}` : `New password for ${member.name}`
+      }
       description="No email is sent. Tell the person their password yourself; they can change it after signing in."
     >
       {run.isSuccess ? (
         <div className="space-y-4">
           <p role="status" className="rounded-lg bg-success-bg p-3 text-sm text-success-fg">
-            Done. {member.name} signs in with {member.email ?? "their email"} and the password you chose.
+            Done. {member.name} signs in with {member.email ?? "their email"} and the password you
+            chose.
           </p>
           <Button onClick={onClose}>Close</Button>
         </div>
@@ -192,15 +246,24 @@ function LoginDialog({ member, onClose }: { readonly member: StaffRow; readonly 
           className="space-y-4"
         >
           {!member.email && <ErrorNote error={new Error("Add their email first (Edit).")} />}
-          <Field label="Starting password" hint="At least 8 characters">
-            <TextInput type="text" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <Field label="Starting password" hint={PASSWORD_HINT}>
+            <TextInput
+              type="text"
+              autoComplete="off"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
           </Field>
+          {problem && <ErrorNote error={new Error(problem)} />}
           {run.error && <ErrorNote error={run.error} />}
           <div className="flex justify-end gap-2">
             <Button kind="secondary" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={run.isPending || password.length < 8 || !member.email}>
+            <Button
+              type="submit"
+              disabled={run.isPending || password === "" || problem !== null || !member.email}
+            >
               {run.isPending ? "Saving…" : "Save"}
             </Button>
           </div>

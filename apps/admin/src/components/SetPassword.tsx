@@ -1,10 +1,9 @@
+import { PASSWORD_HINT, passwordProblem } from "@sammys/core";
 import { type FormEvent, useState } from "react";
 import { useAuth } from "../lib/auth";
 import { supabase } from "../lib/supabase";
 import { CenteredCard } from "./Login";
 import { Button, ErrorNote, Field, TextInput } from "./ui";
-
-const MIN_LENGTH = 8;
 
 /** After an invite or reset link: choose the password for this login. */
 export function SetPassword() {
@@ -16,8 +15,9 @@ export function SetPassword() {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (password.length < MIN_LENGTH) {
-      setError(new Error(`Use at least ${MIN_LENGTH} characters.`));
+    const problem = passwordProblem(password);
+    if (problem) {
+      setError(new Error(problem));
       return;
     }
     if (password !== again) {
@@ -36,9 +36,12 @@ export function SetPassword() {
   }
 
   return (
-    <CenteredCard title="Choose a password" subtitle="You will use it to sign in to the admin website.">
+    <CenteredCard
+      title="Choose a password"
+      subtitle="You will use it to sign in to the admin website."
+    >
       <form onSubmit={submit} className="space-y-4">
-        <Field label="New password" hint={`At least ${MIN_LENGTH} characters`}>
+        <Field label="New password" hint={PASSWORD_HINT}>
           <TextInput
             type="password"
             autoComplete="new-password"

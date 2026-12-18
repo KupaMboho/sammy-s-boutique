@@ -94,7 +94,12 @@ function bcryptCost(hash: string): number | null {
 /** How many consecutive wrong PINs before entry is locked for that staff member. */
 export const PIN_MAX_ATTEMPTS = 5;
 
-const PIN_LOCKOUT_STEPS_MS = [30_000, 60_000, 300_000] as const;
+/**
+ * 30 s, 1 min, 5 min, 15 min, then 1 hour per wrong try. At the old 5-minute cap a
+ * 4-digit PIN fell to patient guessing in weeks; at 1 hour it takes months, while
+ * a few genuine mistypes still cost only seconds.
+ */
+const PIN_LOCKOUT_STEPS_MS = [30_000, 60_000, 300_000, 900_000, 3_600_000] as const;
 
 /**
  * How long PIN entry stays locked after `failedAttempts` consecutive failures,
@@ -110,6 +115,29 @@ export function pinLockoutMs(failedAttempts: number): number {
   if (!Number.isInteger(failedAttempts) || failedAttempts < PIN_MAX_ATTEMPTS) return 0;
   const step = Math.min(failedAttempts - PIN_MAX_ATTEMPTS, PIN_LOCKOUT_STEPS_MS.length - 1);
   return PIN_LOCKOUT_STEPS_MS[step]!;
+}
+
+/* ------------------------------------------------------------------------ */
+/* Website passwords                                                         */
+/* ------------------------------------------------------------------------ */
+
+/**
+ * The server's rule (supabase/config.toml: minimum_password_length = 8,
+ * password_requirements = "letters_digits"), checked first so people get a plain
+ * answer instead of the server's refusal. The staff-login function repeats it.
+ */
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_HINT = "At least 8 characters, with letters and numbers";
+
+/** Why a new website password would be refused, or null when it is fine. */
+export function passwordProblem(password: string): string | null {
+  if (password.length < PASSWORD_MIN_LENGTH) {
+    return `Use at least ${PASSWORD_MIN_LENGTH} characters.`;
+  }
+  if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+    return "Use letters and numbers together.";
+  }
+  return null;
 }
 
 /* ------------------------------------------------------------------------ */

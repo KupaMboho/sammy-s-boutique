@@ -5,6 +5,7 @@ import {
   PinFormatError,
   hashPin,
   needsRehash,
+  passwordProblem,
   pinLockoutMs,
   signInErrorMessage,
   verifyPin,
@@ -90,8 +91,10 @@ describe("pinLockoutMs", () => {
     const third = pinLockoutMs(PIN_MAX_ATTEMPTS + 2);
     expect(second).toBeGreaterThan(first);
     expect(third).toBeGreaterThan(second);
-    // Capped, not unbounded — a mistyping cashier must always recover by waiting.
-    expect(pinLockoutMs(PIN_MAX_ATTEMPTS + 99)).toBe(third);
+    expect(first).toBe(30_000);
+    // Capped at an hour, not unbounded — a mistyping cashier must always recover by waiting.
+    expect(pinLockoutMs(PIN_MAX_ATTEMPTS + 4)).toBe(3_600_000);
+    expect(pinLockoutMs(PIN_MAX_ATTEMPTS + 99)).toBe(3_600_000);
   });
 });
 
@@ -166,5 +169,19 @@ describe("signInErrorMessage", () => {
     expect(signInErrorMessage({ status: 400, message: "something new" })).toBe(
       SIGN_IN_FAILED_MESSAGE,
     );
+  });
+});
+
+describe("passwordProblem", () => {
+  it("accepts 8+ characters with letters and numbers", () => {
+    expect(passwordProblem("nails2026")).toBeNull();
+    expect(passwordProblem("A1b2c3d4")).toBeNull();
+  });
+  it("refuses short passwords", () => {
+    expect(passwordProblem("abc123")).toBe("Use at least 8 characters.");
+  });
+  it("refuses letters only or numbers only", () => {
+    expect(passwordProblem("password")).toBe("Use letters and numbers together.");
+    expect(passwordProblem("12345678")).toBe("Use letters and numbers together.");
   });
 });
