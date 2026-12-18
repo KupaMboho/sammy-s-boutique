@@ -18,6 +18,24 @@ export interface Db {
   transaction(work: () => Promise<void>): Promise<void>;
 }
 
+/**
+ * Runs transactions one at a time. expo-sqlite has one connection, so a sync
+ * cycle applying pulled rows and a sale being saved at the same moment would
+ * otherwise both send BEGIN, and the second fails with "cannot start a
+ * transaction within a transaction". Queued, the sale simply waits a few ms.
+ * (Nesting stays forbidden: a nested call would wait on itself.)
+ */
+export function oneAtATime(
+  begin: (work: () => Promise<void>) => Promise<void>,
+): (work: () => Promise<void>) => Promise<void> {
+  let queue: Promise<void> = Promise.resolve();
+  return (work) => {
+    const run = queue.then(() => begin(work));
+    queue = run.catch(() => undefined);
+    return run;
+  };
+}
+
 export function expoDb(db: SQLiteDatabase): Db {
   return {
     run: async (sql, params = {}) => {
@@ -25,6 +43,6 @@ export function expoDb(db: SQLiteDatabase): Db {
     },
     all: (sql, params = {}) => db.getAllAsync(sql, params),
     first: async (sql, params = {}) => (await db.getFirstAsync(sql, params)) ?? null,
-    transaction: (work) => db.withTransactionAsync(work),
+    transaction: oneAtATime((work) => db.withTransactionAsync(work)),
   };
 }

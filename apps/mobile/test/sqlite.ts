@@ -7,7 +7,7 @@ const { DatabaseSync } = createRequire(import.meta.url)(
   "node:sqlite",
 ) as typeof import("node:sqlite");
 import { type MigrationTarget, runMigrations } from "../lib/db/migrate";
-import type { Db, SqlParams } from "../lib/db/port";
+import { type Db, type SqlParams, oneAtATime } from "../lib/db/port";
 import { MIGRATIONS } from "../lib/db/schema";
 
 /** node:sqlite (built into Node 22.5+) behind the migration runner's interface. */
@@ -40,14 +40,23 @@ export function memoryDb(): { db: DatabaseSyncType; target: MigrationTarget } {
 export async function testDb(): Promise<{ raw: DatabaseSyncType; db: Db }> {
   const { db: raw, target } = memoryDb();
   await runMigrations(target, MIGRATIONS);
+  // expo-sqlite only binds keys written with their prefix ("$id"); node:sqlite
+  // also accepts bare "id" by default. Refuse bare names so a query that would
+  // bind nothing on the phone fails here too.
+  const prepare = (sql: string) => {
+    const statement = raw.prepare(sql);
+    statement.setAllowBareNamedParameters(false);
+    return statement;
+  };
   const db: Db = {
     run: async (sql, params = {}) => {
-      raw.prepare(sql).run(params);
+      prepare(sql).run(params);
     },
-    all: async <T>(sql: string, params: SqlParams = {}) => raw.prepare(sql).all(params) as T[],
+    all: async <T>(sql: string, params: SqlParams = {}) => prepare(sql).all(params) as T[],
     first: async <T>(sql: string, params: SqlParams = {}) =>
-      (raw.prepare(sql).get(params) as T | undefined) ?? null,
-    transaction: async (work) => {
+      (prepare(sql).get(params) as T | undefined) ?? null,
+    // The same queue as the app, so a nested transaction hangs (and times out) here too.
+    transaction: oneAtATime(async (work) => {
       raw.exec("BEGIN");
       try {
         await work();
@@ -56,7 +65,7 @@ export async function testDb(): Promise<{ raw: DatabaseSyncType; db: Db }> {
         raw.exec("ROLLBACK");
         throw error;
       }
-    },
+    }),
   };
   return { raw, db };
 }
