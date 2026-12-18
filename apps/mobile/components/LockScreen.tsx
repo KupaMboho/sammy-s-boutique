@@ -172,7 +172,7 @@ export function UnlockScreen() {
         disabled={checking || secondsLeft > 0}
       />
       {secondsLeft > 0 ? (
-        <Text style={styles.error}>Locked. Try again in {secondsLeft}s.</Text>
+        <Text style={styles.error}>Locked. Try again in {waitLabel(secondsLeft)}.</Text>
       ) : message ? (
         <Text style={styles.error}>{message}</Text>
       ) : null}
@@ -181,6 +181,11 @@ export function UnlockScreen() {
       ) : null}
     </Shell>
   );
+}
+
+/** "45s", or "15 min" once the wait is long (lockouts grow to an hour). */
+function waitLabel(seconds: number): string {
+  return seconds < 120 ? `${seconds}s` : `${Math.ceil(seconds / 60)} min`;
 }
 
 function Shell({ children }: { readonly children: ReactNode }) {
