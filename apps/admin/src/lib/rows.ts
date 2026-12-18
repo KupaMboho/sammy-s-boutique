@@ -47,6 +47,8 @@ export interface Product extends Shared {
   readonly is_active: number;
   readonly needs_review: number;
   readonly review_note: string | null;
+  /** The product picture (ADR-021); older servers do not send it. */
+  readonly image_id?: string | null;
 }
 
 export interface PriceRule extends Shared {

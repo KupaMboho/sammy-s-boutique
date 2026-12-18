@@ -12,7 +12,9 @@ import {
   stockByProduct,
   stockFor,
 } from "@sammys/core";
-import { type FormEvent, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { type ChangeEvent, type FormEvent, useMemo, useState } from "react";
+import { ProductThumb } from "../components/ProductThumb";
 import {
   Badge,
   Button,
@@ -31,6 +33,7 @@ import {
 import { useAuth } from "../lib/auth";
 import { useSave, useTable } from "../lib/data";
 import { usd } from "../lib/format";
+import { fileProblem, uploadPicture, usePictureUrls } from "../lib/productImages";
 import { activeRule, productChanges } from "../lib/productWrites";
 import type { Category, Movement, PriceRule, Product } from "../lib/rows";
 import { isLive, productName } from "../lib/rows";
@@ -70,6 +73,11 @@ export function Products() {
       .filter((p) => !needle || productName(p).toLowerCase().includes(needle))
       .sort((a, b) => productName(a).localeCompare(productName(b)));
   }, [products.data, search, filter]);
+
+  const pictures = usePictureUrls(
+    membership?.businessId,
+    shown.map((p) => p.image_id ?? null),
+  );
 
   const toggle = useSave((p: Product, ctx) => [
     updateOf(ctx, "products", p.id, { is_active: p.is_active === 1 ? 0 : 1 }),
@@ -126,9 +134,17 @@ export function Products() {
               return (
                 <tr key={p.id} className="hover:bg-surface">
                   <td className={td}>
-                    <span className="text-ink">{productName(p)}</span>{" "}
-                    {p.needs_review === 1 && <Badge tone="warning">To confirm</Badge>}{" "}
-                    {p.is_active === 0 && <Badge>Off</Badge>}
+                    <div className="flex items-center gap-3">
+                      <ProductThumb
+                        name={p.name}
+                        url={p.image_id ? pictures.data?.get(p.image_id) : undefined}
+                      />
+                      <div>
+                        <span className="text-ink">{productName(p)}</span>{" "}
+                        {p.needs_review === 1 && <Badge tone="warning">To confirm</Badge>}{" "}
+                        {p.is_active === 0 && <Badge>Off</Badge>}
+                      </div>
+                    </div>
                   </td>
                   <td className={td}>{key && isCategoryKey(key) ? CATEGORY_LABELS[key] : "Other"}</td>
                   <td className={tdNum}>{usd(p.sell_price_usd_cents)}</td>
@@ -164,6 +180,9 @@ export function Products() {
           rule={editing === "new" ? null : activeRule(rules.data, editing.id)}
           categories={categories.data}
           showCosts={showCosts}
+          pictureUrl={
+            editing !== "new" && editing.image_id ? pictures.data?.get(editing.image_id) : undefined
+          }
           onClose={() => setEditing(null)}
         />
       )}
@@ -177,6 +196,7 @@ function ProductDialog({
   rule,
   categories,
   showCosts,
+  pictureUrl,
   onClose,
 }: {
   readonly product: Product | null;
@@ -184,6 +204,7 @@ function ProductDialog({
   readonly rule: PriceRule | null;
   readonly categories: readonly Category[];
   readonly showCosts: boolean;
+  readonly pictureUrl: string | undefined;
   readonly onClose: () => void;
 }) {
   const money = (c: number | null) => (c === null ? "" : formatCents(c));
@@ -224,6 +245,7 @@ function ProductDialog({
       title={product ? `Edit ${productName(product)}` : "Add product"}
       description="Changing a price never changes past sales: each sale keeps the price it was sold at."
     >
+      {product && <PhotoField product={product} url={pictureUrl} />}
       <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
         <Field label="Name" error={errors.name}>
           <TextInput value={form.name} onChange={set("name")} />
@@ -287,5 +309,79 @@ function ProductDialog({
         </div>
       </form>
     </Modal>
+  );
+}
+
+/** The product photo with upload and remove; saved at once, apart from the form. */
+function PhotoField({ product, url }: { readonly product: Product; readonly url: string | undefined }) {
+  const { membership } = useAuth();
+  const client = useQueryClient();
+  const canEdit = can(membership?.role, "edit_products");
+  const [imageId, setImageId] = useState(product.image_id ?? null);
+  const [shownUrl, setShownUrl] = useState(url);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const save = useSave((name: string | null, ctx) => [updateOf(ctx, "products", product.id, { image_id: name })]);
+
+  async function choose(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || !membership) return;
+    const why = fileProblem(file);
+    setProblem(why);
+    if (why) return;
+    setUploading(true);
+    try {
+      const name = await uploadPicture(membership.businessId, file);
+      await save.mutateAsync(name);
+      setImageId(name);
+      setShownUrl(URL.createObjectURL(file));
+      await client.invalidateQueries({ queryKey: ["picture-urls"] });
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : String(e));
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function remove() {
+    setProblem(null);
+    try {
+      await save.mutateAsync(null);
+      setImageId(null);
+      setShownUrl(undefined);
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  const busy = uploading || save.isPending;
+  return (
+    <div className="mb-4 flex items-center gap-4">
+      <ProductThumb name={product.name} url={imageId ? shownUrl : undefined} size={80} />
+      {canEdit && (
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full border border-line-strong bg-raised px-5 text-sm font-semibold text-ink hover:bg-page focus-within:outline focus-within:outline-2 focus-within:outline-primary">
+            {uploading ? "Uploading…" : imageId ? "Change photo" : "Add photo"}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="sr-only"
+              disabled={busy}
+              onChange={choose}
+            />
+          </label>
+          {imageId && (
+            <Button kind="quiet" disabled={busy} onClick={remove}>
+              Remove photo
+            </Button>
+          )}
+        </div>
+      )}
+      {problem && <p className="text-sm text-danger-fg" role="alert">{problem}</p>}
+      {imageId && !shownUrl && !problem && (
+        <p className="text-sm text-muted">The photo is still on the phone; it shows here after the phone backs up.</p>
+      )}
+    </div>
   );
 }
